@@ -50,6 +50,7 @@ export class Raft {
     this.tileGeo = tileGeometry();
     this.body = null;
     this.onShift = null;
+    this.heading = 0;
     for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) this.tiles.set(key(i, j), { i, j, hp: TILE_HP });
     this.rebuild(startPos);
 
@@ -75,7 +76,7 @@ export class Raft {
     }
     const desc = {
       object: mesh, size: geo.boundingBox.getSize(new THREE.Vector3()), samples, cellHeight: THICK,
-      volume: tiles.length * TILE * TILE * THICK * 0.8, density: DENSITY, keep: true, drag: 1.6, angularDrag: 3,
+      volume: tiles.length * TILE * TILE * THICK * 0.8, density: DENSITY, keep: true, drag: 1.6, angularDrag: 5,
     };
     if (!this.body) {
       this.body = this.world.floaters.addBody(desc, startPos, 0);
@@ -93,6 +94,14 @@ export class Raft {
   }
 
   sync() {
+    // hold the heading: waves may roll and pitch the raft but never turn it, so the
+    // player's view doesn't rotate by itself (a big cause of motion sickness)
+    const dy = this.heading - this.yaw();
+    if (Math.abs(dy) > 1e-6) {
+      this.body.quat.premultiply(_q.setFromAxisAngle(Y, dy)).normalize();
+      this.body.updateWorld();
+    }
+    this.body.angVel.y = 0;
     this.mesh.position.copy(this.body.pos);
     this.mesh.quaternion.copy(this.body.quat);
     this.mesh.updateMatrixWorld();

@@ -56,6 +56,9 @@
     .overlay p { margin: 10px auto 0; max-width: 34em; color: #cfe3ec; }
     .cta { margin-top: 18px; padding: 13px 34px; border: 0; border-radius: 999px; font: 700 17px system-ui, sans-serif; color: #06121a; background: #ffd666; cursor: pointer; }
     .cta:disabled { opacity: 0.5; cursor: default; }
+    #rotate { display: none; z-index: 10; background: #06121a; }
+    #rotate svg { width: 84px; height: 84px; margin-bottom: 14px; }
+    @media (orientation: portrait) and (pointer: coarse) { #rotate { display: grid; } }
     .small-print { font-size: 12px; color: #9fb8c4; }
     .small-print a { color: #cfe3ec; }
   </style>
@@ -103,7 +106,7 @@
       <p id="helpTouch">Joystick a la izquierda para moverte, arrastra a la derecha para mirar. Mantén <b>Lanzar</b> para cargar el gancho y suéltalo; vuelve a mantenerlo para recogerlo.</p>
       <p id="helpDesk" hidden>WASD para moverte, ratón para mirar, clic para la acción (mantén para cargar o recoger), Espacio salta, Q cambia de herramienta, B construye, C bucea, E sube a la balsa, F come, G bebe.</p>
       <button id="play" class="cta" type="button" disabled>Cargando el océano…</button>
-      <p class="small-print">Mejor en horizontal. Océano: <a href="https://github.com/IanCadle/Ultra-Water" target="_blank" rel="noopener">Ultra-Water</a> (MIT) · <a href="licenses/ultra-water-LICENSE.txt" target="_blank">licencia</a></p>
+      <p class="small-print">Océano: <a href="https://github.com/IanCadle/Ultra-Water" target="_blank" rel="noopener">Ultra-Water</a> (MIT) · <a href="licenses/ultra-water-LICENSE.txt" target="_blank">licencia</a></p>
     </div>
   </div>
 
@@ -112,6 +115,19 @@
       <h1>Has muerto</h1>
       <p id="overCause"></p>
       <button id="again" class="cta" type="button">Volver a empezar</button>
+    </div>
+  </div>
+
+  <div id="rotate" class="overlay">
+    <div>
+      <svg viewBox="0 0 84 84" fill="none" stroke="#eef6fa" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="14" y="28" width="56" height="30" rx="6" />
+        <circle cx="62" cy="43" r="2" fill="#eef6fa" stroke="none" />
+        <path d="M26 18 A26 26 0 0 1 64 20" />
+        <path d="M64 12 L64 20 L56 20" />
+      </svg>
+      <h1>Gira el móvil</h1>
+      <p>Shark Survival se juega en horizontal.</p>
     </div>
   </div>
 

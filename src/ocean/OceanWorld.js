@@ -135,6 +135,9 @@ export class OceanWorld {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2) * this.quality.resolution);
     renderer.setSize(window.innerWidth, window.innerHeight);
     camera.aspect = window.innerWidth / window.innerHeight;
+    // about 95 degrees across: wide landscape phones don't get a stretched, dizzying view
+    const d = THREE.MathUtils;
+    camera.fov = d.clamp(2 * d.radToDeg(Math.atan(Math.tan(d.degToRad(47.5)) / camera.aspect)), 50, 70);
     camera.updateProjectionMatrix();
     this.makeTargets();
   }

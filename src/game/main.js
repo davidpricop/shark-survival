@@ -14,6 +14,8 @@ const $ = (id) => document.getElementById(id);
 const args = new URLSearchParams(location.search);
 const mobile = args.has('mobile') || (!args.has('desktop') && matchMedia('(pointer: coarse)').matches);
 if (!mobile) { $('helpTouch').hidden = true; $('helpDesk').hidden = false; }
+// same rule as the CSS that shows the "rotate your phone" notice: the game is landscape only
+const portrait = matchMedia('(orientation: portrait) and (pointer: coarse)');
 
 // open sea west of the island (it shows on the horizon); the raft drifts on a slow current
 const START = new THREE.Vector3(-1250, 0.2, 520);
@@ -28,7 +30,8 @@ const hand = new THREE.Vector3(), fwd = new THREE.Vector3(), tmp = new THREE.Vec
 const _o = new THREE.Vector3(), _dl = new THREE.Vector3(), _q = new THREE.Quaternion();
 
 function boot() {
-  world = new OceanWorld({ mobile, ocean: { windSpeed: 7, waveScale: 0.6, swellScale: 0.4 } });
+  // a calm sea (about 0.6 m significant height): light short-fetch chop and a faint, slow swell
+  world = new OceanWorld({ mobile, ocean: { windSpeed: 4.5, fetchKm: 30, waveScale: 0.4, swellScale: 0.02, choppiness: 0.75 } });
   raft = new Raft(world, START, CURRENT);
   player = new Player(raft, world.camera);
   debris = new Debris(world, raft);
@@ -63,6 +66,7 @@ $('again').onclick = () => location.reload();
 
 function loop(now) {
   requestAnimationFrame(loop);
+  if (portrait.matches) { last = 0; return; }   // paused behind "rotate your phone"
   if (world.auto.cap30 && (odd = !odd)) return;
   const ms = last ? now - last : 16;
   last = now;

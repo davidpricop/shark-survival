@@ -7,9 +7,8 @@ import { THICK, TILE } from './raft.js';
 // back on from close to an edge.
 const EYE = 1.6, WALK = 2.6, SWIM = 1.6, DIVE = 1.5, JUMP = 3.8, G = 9.81;
 const LOOK = 0.0055;   // rad per touch pixel
-const IDENT = new THREE.Quaternion();
 const _f = new THREE.Vector3(), _r = new THREE.Vector3(), _d = new THREE.Vector3(), _l = new THREE.Vector3();
-const _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _t = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
+const _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
 
 export class Player {
   constructor(raft, camera) {
@@ -41,15 +40,11 @@ export class Player {
     _r.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     _d.copy(_f).multiplyScalar(inp.move.y).addScaledVector(_r, inp.move.x);
     if (this.mode === 'raft') this.onRaft(dt, inp); else this.swim(dt, inp);
-    this.placeCamera();
+    this.placeCamera(dt);
   }
 
   onRaft(dt, inp) {
-    const raft = this.raft;
-    // turn with the raft, so standing still keeps the same view of the deck
-    const ry = raft.yaw(), dy = ry - this.lastRaftYaw;
-    this.yaw += Math.atan2(Math.sin(dy), Math.cos(dy));
-    this.lastRaftYaw = ry;
+    const raft = this.raft;   // (the raft holds its heading, so the view never turns by itself)
     _l.copy(_d).applyQuaternion(_q.copy(raft.body.quat).invert());
     _l.y = 0;
     this.local.addScaledVector(_l, WALK * dt);
@@ -99,14 +94,14 @@ export class Player {
     }
   }
 
-  placeCamera() {
+  // Against motion sickness the horizon always stays level (no roll from the raft or the
+  // waves) and the rise and fall under the deck is smoothed a little.
+  placeCamera(dt = 0) {
     const cam = this.camera;
     cam.quaternion.setFromEuler(_e.set(this.pitch, this.yaw, 0, 'YXZ'));
-    if (this.mode === 'raft') {
-      this.raft.toWorld(_w.set(this.local.x, THICK / 2 + EYE + this.air, this.local.z), this.pos);
-      cam.quaternion.premultiply(_t.slerpQuaternions(IDENT, this.raft.tilt(_q), 0.6));
-    }
-    cam.position.copy(this.pos);
+    if (this.mode === 'raft') this.raft.toWorld(_w.set(this.local.x, THICK / 2 + EYE + this.air, this.local.z), this.pos);
+    this.viewY = dt > 0 ? this.viewY + (this.pos.y - this.viewY) * Math.min(1, dt * 6) : this.pos.y;
+    cam.position.set(this.pos.x, this.viewY, this.pos.z);
   }
 
   // unit vector the player is looking along (world)
