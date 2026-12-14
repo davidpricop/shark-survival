@@ -26,3 +26,5 @@ pwsh scripts/build-assets.ps1      # los reduce para el móvil y los copia a pub
 El océano, el cielo, la flotación y la vista submarina vienen de [Ultra-Water](https://github.com/IanCadle/Ultra-Water) (© 2026 Humpalumps, licencia MIT), en `src/ocean/` con su licencia y avisos de terceros. `src/ocean/OceanWorld.js` está adaptado de su `main.js` y `src/ocean/scene/floaters.js` tiene cambios para el juego.
 
 Modelos (caja de madera, caja y bidón de plástico, garrafa, barril, salvavidas, cuchillo) y texturas (tablones, corteza, metal oxidado) de [Poly Haven](https://polyhaven.com), licencia CC0.
+
+El tiburón está basado en «[Female Great White Shark - Rigged, 9 Animations](https://sketchfab.com/3d-models/female-great-white-shark-rigged-9-animations-9f61db4db17b4d14918d25c404af01fb)» de [Animal Animator](https://sketchfab.com/animalanimator), licencia [CC-BY 4.0](http://creativecommons.org/licenses/by/4.0/) (`public/licenses/shark-LICENSE.txt`). Cambios: textura reducida a 2048 px y material con iluminación en lugar del modo sin luz. Sketchfab pide iniciar sesión para descargarlo: el zip glTF se descomprime en `assets-src/shark/raw/` y `build-assets.ps1` lo prepara.

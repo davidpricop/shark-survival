@@ -218,7 +218,7 @@ function act(dt, inp) {
   if (player.inWater) building = false;
 
   let action = tool === 'hook' ? (hook.out ? 'Recoger' : 'Lanzar') : 'Atacar', icon = tool === 'hook' ? 'hook' : 'spear', hint = '';
-  const sharkNear = shark.attacking && shark.pos.distanceTo(player.pos) < SPEAR_REACH;
+  const sharkNear = shark.attacking && shark.head.distanceTo(player.pos) < SPEAR_REACH;
   if (!building) raft.showGhost(null);
   if (building) {
     ({ action, icon, hint } = buildAction(inp));
@@ -296,11 +296,11 @@ function buildAction(inp) {
 
 function stab(auto) {
   vm.thrust();
-  tmp.subVectors(shark.pos, player.pos);
+  tmp.subVectors(shark.head, player.pos);   // its head is what comes at you
   if (tmp.length() < SPEAR_REACH && (auto || tmp.normalize().dot(fwd) > 0.5)) {
     shark.hit();
     sound.hit();
-    fx.splash(shark.pos.clone().setY(world.waterAt(2)), 0.7);
+    fx.splash(shark.head.clone().setY(world.waterAt(2)), 0.7);
     tally.repelled++;
     hud.toast(shark.state === 'flee' ? '¡El tiburón huye!' : '¡Le has dado! Se aparta');
   } else sound.whoosh();

@@ -49,5 +49,18 @@ foreach ($id in $models.Keys) {
 foreach ($id in $textures.Keys) {
   Get-ChildItem (Join-Path $Src $id) -Filter *.jpg | ForEach-Object { Convert-Jpeg $_.FullName (Join-Path $Out "textures\$id\$($_.Name)") $textures[$id] }
 }
+# the shark (Sketchfab, CC-BY 4.0): downloaded by hand as a glTF zip and unpacked into
+# assets-src/shark/raw; its 4096 px skin is plenty at 2048 on a phone
+$shark = Join-Path $PSScriptRoot '..\assets-src\shark\raw'
+if (Test-Path $shark) {
+  $shark = (Resolve-Path $shark).Path; $dst = Join-Path $Out 'models\shark'
+  Get-ChildItem $shark -Recurse -File | ForEach-Object {
+    $rel = $_.FullName.Substring($shark.Length + 1)
+    if ($rel -eq 'license.txt') { Copy-Item $_.FullName (Join-Path $Out 'licenses\shark-LICENSE.txt') -Force; return }
+    $to = Join-Path $dst $rel
+    if ($_.Extension -in '.jpg', '.jpeg') { Convert-Jpeg $_.FullName $to 2048 }
+    else { New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null; Copy-Item $_.FullName $to -Force }
+  }
+}
 $files = Get-ChildItem (Join-Path $Out 'models'), (Join-Path $Out 'textures') -Recurse -File
 "{0} files, {1:N1} MB" -f $files.Count, (($files | Measure-Object Length -Sum).Sum / 1MB)

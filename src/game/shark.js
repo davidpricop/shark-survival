@@ -1,63 +1,61 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TILE } from './raft.js';
+import { REFLECT_LAYER } from '../ocean/OceanWorld.js';
+import { assets } from './assets.js';
 
-// Placeholder shark (procedural, about 3.3 m) and its behaviour: it circles the raft with
-// the dorsal fin out, now and then picks an edge tile and bites it until the tile breaks
-// or a spear drives it off; anyone in the water becomes the target instead.
+// The great white: "Female Great White Shark - Rigged, 9 Animations" by Animal Animator
+// (CC-BY 4.0), about 4.5 m, with swim, bite and turn clips. Behaviour: it circles the raft
+// with the dorsal fin out, now and then picks an edge tile and bites it until the tile
+// breaks or a spear drives it off; anyone in the water becomes the target instead.
 const TURN = 1.7;   // rad/s
+const CLIP = { cruise: 'WS_Swim_Cruise_MouthClosed_Loop', fast: 'WS_Swim_Fast_Loop', bite: 'WS_Attack_Bite', turn: 'WS_Turn_Left_Loop' };
 const _g = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3();
 
-function paint(geo, colorAt) {
-  const p = geo.attributes.position, a = new Float32Array(p.count * 3), c = new THREE.Color();
-  for (let i = 0; i < p.count; i++) { colorAt(p.getY(i), c); a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
-  geo.setAttribute('color', new THREE.BufferAttribute(a, 3));
-  return geo;
-}
-
-function fin(points, depth) {
-  const s = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
-  return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2);
-}
-
-function sharkMeshes(patch) {
-  const top = new THREE.Color(0x56636f), belly = new THREE.Color(0xd8dbd4);
-  const skin = (y, c) => c.lerpColors(belly, top, THREE.MathUtils.smoothstep(y, -0.2, 0.04));
-  const prof = [[0, -1.65], [0.1, -1.5], [0.2, -1.2], [0.3, -0.7], [0.36, -0.2], [0.38, 0.2], [0.34, 0.7], [0.24, 1.15], [0.12, 1.45], [0, 1.62]];
-  const body = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 14)
-    .rotateZ(-Math.PI / 2).scale(1, 0.95, 0.82).toNonIndexed();   // head towards +x
-  const dorsal = fin([[0.35, 0.25], [-0.25, 0.25], [-0.2, 0.95]], 0.05);
-  // pectorals: out to each side and angled down
-  const pecL = fin([[0.55, 0], [0.15, 0], [-0.05, 0.75]], 0.03).rotateX(Math.PI / 2 + 0.35).translate(0, -0.18, 0.22);
-  const pecR = fin([[0.55, 0], [0.15, 0], [-0.05, 0.75]], 0.03).rotateX(-Math.PI / 2 - 0.35).translate(0, -0.18, -0.22);
-  const parts = [body, dorsal, pecL, pecR].map((g) => paint(g, (y, c) => (g === body ? skin(y, c) : c.copy(top))));
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 });
-  patch(material);
-  const tailGeo = paint(fin([[0.05, 0.06], [-0.55, 0.72], [-0.3, 0.02], [-0.45, -0.42], [0.05, -0.06]], 0.04), (y, c) => c.copy(top));
-  // lower jaw: a flattened wedge hinged under the head, pale like the belly
-  const jawGeo = paint(new THREE.ConeGeometry(0.2, 0.62, 10).rotateZ(-Math.PI / 2).scale(1, 0.32, 0.9).translate(0.31, 0, 0), (y, c) => c.copy(belly));
-  const eye = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.15 });
-  patch(eye);
-  const eyes = [1, -1].map((s) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), eye); m.position.set(1.22, 0.07, s * 0.165); return m; });
-  return { body: new THREE.Mesh(mergeGeometries(parts), material), tail: new THREE.Mesh(tailGeo, material), jaw: new THREE.Mesh(jawGeo, material), eyes };
+// The download is unlit (Sketchfab's shadeless mode): give the skin real shading and the
+// ocean's underwater patch, then turn the model so its head points along +x (the code's
+// forward) with the centre of gravity at the origin.
+function prepare(world) {
+  const { scene, animations } = assets.shark;
+  scene.traverse((o) => {
+    if (!o.isMesh) return;
+    const old = o.material;
+    o.material = new THREE.MeshStandardMaterial({ map: old.map, roughness: 0.4, metalness: 0, side: THREE.DoubleSide });
+    world.patchMaterial(o.material);
+    old.dispose();
+    o.castShadow = false;
+    o.receiveShadow = true;
+    o.frustumCulled = false;   // the clips bend it well outside its bind-pose bounds
+    o.layers.enable(REFLECT_LAYER);
+  });
+  scene.updateMatrixWorld(true);
+  const cog = (scene.getObjectByName('COG_28') ?? scene).getWorldPosition(new THREE.Vector3());
+  const headBone = scene.getObjectByName('head_4');
+  const head = headBone ? headBone.getWorldPosition(new THREE.Vector3()) : cog.clone().add(new THREE.Vector3(0, 0, 1));
+  const turn = new THREE.Group();
+  turn.rotation.y = -Math.atan2(-(head.z - cog.z), head.x - cog.x);
+  scene.position.sub(cog);
+  turn.add(scene);
+  turn.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(turn, true);
+  const clips = Object.fromEntries(animations.map((c) => [c.name, c]));
+  return { root: turn, mixer: new THREE.AnimationMixer(scene), clips, snout: box.max.x, fin: box.max.y };
 }
 
 export class Shark {
   constructor(world, raft) {
-    const m = sharkMeshes(world.patchMaterial);
+    const m = prepare(world);
     this.root = new THREE.Group();
-    this.tailPivot = new THREE.Group();
-    this.tailPivot.position.x = -1.5;
-    this.tailPivot.add(m.tail);
-    this.jawPivot = new THREE.Group();
-    this.jawPivot.position.set(0.95, -0.17, 0);
-    this.jawPivot.add(m.jaw);
-    this.root.add(m.body, this.tailPivot, this.jawPivot, ...m.eyes);
-    this.jawOpen = 0;
-    this.chomp = 0;
+    this.root.add(m.root);
+    this.mixer = m.mixer;
+    this.clips = m.clips;
+    this.snout = m.snout;                     // metres from the centre to the tip of the snout
+    this.cruiseDepth = Math.max(0.45, m.fin - 0.35);   // about 35 cm of dorsal fin out of the water
+    this.action = null;
+    this.play(CLIP.cruise, 0);
     world.scene.add(this.root);
     this.raft = raft;
     this.pos = raft.body.pos.clone().add(new THREE.Vector3(16, -0.6, 4));
+    this.head = this.pos.clone();             // snout end, for reach and splashes
     this.heading = 0;
     this.speed = 3;
     this.state = 'circle';
@@ -68,23 +66,37 @@ export class Shark {
     this.cool = 0;
     this.phase = 0;
     this.flinch = 0;
+    this.chomp = 0;
   }
 
   get biting() { return this.state === 'bite'; }
   // on its way to bite something: the HUD points at it and the drone rises
   get attacking() { return this.state === 'approach' || this.state === 'bite' || this.state === 'hunt'; }
 
+  play(name, fade = 0.4) {
+    const clip = this.clips[name] ?? this.clips[CLIP.cruise] ?? Object.values(this.clips)[0];
+    if (!clip) return null;
+    const act = this.mixer.clipAction(clip);
+    if (this.action !== act) {
+      act.reset().play();
+      if (this.action && fade > 0) act.crossFadeFrom(this.action, fade, false);
+      else if (this.action) this.action.stop();
+      this.action = act;
+    }
+    return act;
+  }
+
   hit() {
     this.hp--;
-    this.flinch = 0.4;
+    this.flinch = 0.6;
     if (this.hp <= 0) { this.state = 'flee'; this.timer = 25; }
     else if (this.state === 'bite') { this.state = 'circle'; this.timer = 20 + Math.random() * 15; }
   }
 
   update(dt, { water, player, biteRaft, bitePlayer }) {
     const raft = this.raft, rp = raft.body.pos;
-    const R = 7 + Math.sqrt(raft.size) * TILE;
-    let speed = 3, depth = 0.55, snap = false;
+    const R = 8 + Math.sqrt(raft.size) * TILE;
+    let speed = 3, depth = this.cruiseDepth, snap = false;
     this.cool -= dt;
     this.flinch = Math.max(0, this.flinch - dt);
     if (player.inWater && this.state !== 'flee') this.state = 'hunt';
@@ -103,12 +115,13 @@ export class Shark {
       }
     } else if (this.state === 'approach' || this.state === 'bite') {
       const t = this.target;
-      raft.toWorld(raft.cellCenter(t.tile.i, t.tile.j, _c).addScaledVector(t.dir, TILE / 2 + 1.5), _g);
+      // hold with the snout a little over the edge of the tile
+      raft.toWorld(raft.cellCenter(t.tile.i, t.tile.j, _c).addScaledVector(t.dir, TILE / 2 + this.snout - 0.3), _g);
       speed = 4.5;
       if (this.state === 'approach' && _d.subVectors(_g, this.pos).setY(0).length() < 1) { this.state = 'bite'; this.timer = 9; }
       if (this.state === 'bite') {
         snap = true;
-        depth = 0.35;
+        depth = 0.3;
         const chomp = (this.chomp -= dt) <= 0;
         if (chomp) this.chomp = 0.75;
         if (biteRaft(t.tile, 13 * dt, chomp) || (this.timer -= dt) <= 0) { this.state = 'circle'; this.timer = 35 + Math.random() * 25; }
@@ -116,8 +129,8 @@ export class Shark {
     } else if (this.state === 'hunt') {
       _g.copy(player.pos);
       speed = 5;
-      depth = THREE.MathUtils.clamp(water - player.pos.y + 0.4, 0.6, 8);
-      if (this.pos.distanceTo(player.pos) < 1.8 && this.cool <= 0) { bitePlayer(30); this.cool = 2.5; }
+      depth = THREE.MathUtils.clamp(water - player.pos.y + 0.3, 0.5, 8);
+      if (this.head.distanceTo(player.pos) < 1.3 && this.cool <= 0) { bitePlayer(30); this.cool = 2.5; }
     } else {   // flee
       _g.subVectors(this.pos, rp).setY(0).normalize().multiplyScalar(60).add(rp);
       speed = 6;
@@ -140,16 +153,21 @@ export class Shark {
     this.pos.x += Math.cos(this.heading) * this.speed * dt;
     this.pos.z -= Math.sin(this.heading) * this.speed * dt;
     this.pos.y += THREE.MathUtils.clamp(water - depth - this.pos.y, -1.5 * dt, 1.5 * dt);
+    this.head.set(Math.cos(this.heading), 0, -Math.sin(this.heading)).multiplyScalar(this.snout * 0.85).add(this.pos);
 
-    // pose: body follows the heading, the tail beats faster with speed, biting shakes
-    this.phase += dt * (2.5 + Math.abs(this.speed) * 1.6 + (snap ? 9 : 0));
+    // animation: cruising, fast swim when it means business, the bite clip on the raft or a
+    // swimmer, a sharp turn away when speared; the clips beat faster with speed
+    const nearSwimmer = this.state === 'hunt' && this.head.distanceTo(player.pos) < 3.5;
+    let act;
+    if (this.flinch > 0) act = this.play(CLIP.turn, 0.2);
+    else if (snap || nearSwimmer) act = this.play(CLIP.bite, 0.3);
+    else if (this.state === 'circle') act = this.play(CLIP.cruise);
+    else act = this.play(CLIP.fast);
+    if (act) act.timeScale = snap ? 1.15 : this.state === 'circle' ? 0.55 + Math.abs(this.speed) * 0.18 : 0.7 + Math.abs(this.speed) * 0.08;
+    this.mixer.update(dt);
+
+    this.phase += dt * 9;
     this.root.position.copy(this.pos);
-    this.root.rotation.set(snap ? Math.sin(this.phase * 1.3) * 0.25 : 0, this.heading + Math.sin(this.phase) * 0.06, 0);
-    this.tailPivot.rotation.y = Math.sin(this.phase) * 0.45;
-    // the jaw gapes while biting (snapping with each chomp) and when closing in on a swimmer
-    const near = this.state === 'hunt' && this.pos.distanceTo(player.pos) < 4;
-    const gape = snap ? 0.25 + 0.3 * Math.max(0, Math.sin(this.chomp * 8.4)) : near ? 0.5 : 0.04;
-    this.jawOpen += (gape - this.jawOpen) * Math.min(1, dt * 10);
-    this.jawPivot.rotation.z = -this.jawOpen;
+    this.root.rotation.set(snap ? Math.sin(this.phase * 1.3) * 0.08 : 0, this.heading, 0);   // a shake on each bite
   }
 }
