@@ -34,7 +34,12 @@ function sharkMeshes(patch) {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 });
   patch(material);
   const tailGeo = paint(fin([[0.05, 0.06], [-0.55, 0.72], [-0.3, 0.02], [-0.45, -0.42], [0.05, -0.06]], 0.04), (y, c) => c.copy(top));
-  return { body: new THREE.Mesh(mergeGeometries(parts), material), tail: new THREE.Mesh(tailGeo, material) };
+  // lower jaw: a flattened wedge hinged under the head, pale like the belly
+  const jawGeo = paint(new THREE.ConeGeometry(0.2, 0.62, 10).rotateZ(-Math.PI / 2).scale(1, 0.32, 0.9).translate(0.31, 0, 0), (y, c) => c.copy(belly));
+  const eye = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.15 });
+  patch(eye);
+  const eyes = [1, -1].map((s) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), eye); m.position.set(1.22, 0.07, s * 0.165); return m; });
+  return { body: new THREE.Mesh(mergeGeometries(parts), material), tail: new THREE.Mesh(tailGeo, material), jaw: new THREE.Mesh(jawGeo, material), eyes };
 }
 
 export class Shark {
@@ -44,7 +49,12 @@ export class Shark {
     this.tailPivot = new THREE.Group();
     this.tailPivot.position.x = -1.5;
     this.tailPivot.add(m.tail);
-    this.root.add(m.body, this.tailPivot);
+    this.jawPivot = new THREE.Group();
+    this.jawPivot.position.set(0.95, -0.17, 0);
+    this.jawPivot.add(m.jaw);
+    this.root.add(m.body, this.tailPivot, this.jawPivot, ...m.eyes);
+    this.jawOpen = 0;
+    this.chomp = 0;
     world.scene.add(this.root);
     this.raft = raft;
     this.pos = raft.body.pos.clone().add(new THREE.Vector3(16, -0.6, 4));
@@ -61,6 +71,8 @@ export class Shark {
   }
 
   get biting() { return this.state === 'bite'; }
+  // on its way to bite something: the HUD points at it and the drone rises
+  get attacking() { return this.state === 'approach' || this.state === 'bite' || this.state === 'hunt'; }
 
   hit() {
     this.hp--;
@@ -97,7 +109,9 @@ export class Shark {
       if (this.state === 'bite') {
         snap = true;
         depth = 0.35;
-        if (biteRaft(t.tile, 13 * dt) || (this.timer -= dt) <= 0) { this.state = 'circle'; this.timer = 35 + Math.random() * 25; }
+        const chomp = (this.chomp -= dt) <= 0;
+        if (chomp) this.chomp = 0.75;
+        if (biteRaft(t.tile, 13 * dt, chomp) || (this.timer -= dt) <= 0) { this.state = 'circle'; this.timer = 35 + Math.random() * 25; }
       }
     } else if (this.state === 'hunt') {
       _g.copy(player.pos);
@@ -132,5 +146,10 @@ export class Shark {
     this.root.position.copy(this.pos);
     this.root.rotation.set(snap ? Math.sin(this.phase * 1.3) * 0.25 : 0, this.heading + Math.sin(this.phase) * 0.06, 0);
     this.tailPivot.rotation.y = Math.sin(this.phase) * 0.45;
+    // the jaw gapes while biting (snapping with each chomp) and when closing in on a swimmer
+    const near = this.state === 'hunt' && this.pos.distanceTo(player.pos) < 4;
+    const gape = snap ? 0.25 + 0.3 * Math.max(0, Math.sin(this.chomp * 8.4)) : near ? 0.5 : 0.04;
+    this.jawOpen += (gape - this.jawOpen) * Math.min(1, dt * 10);
+    this.jawPivot.rotation.z = -this.jawOpen;
   }
 }

@@ -25,6 +25,8 @@ export class Player {
     this.water = 0;                     // surface height here (1-3 frames old)
     this.canClimb = false;
     this.headUnder = false;
+    this.landed = false;
+    this.sens = 1;            // look sensitivity multiplier (settings)
     this.onFall = null;
     raft.onShift = (s) => this.local.sub(s);
     this.placeCamera();
@@ -34,8 +36,9 @@ export class Player {
 
   update(dt, inp, waterH) {
     this.water = waterH;
-    this.yaw -= inp.look.x * LOOK;
-    this.pitch = THREE.MathUtils.clamp(this.pitch - inp.look.y * LOOK, -1.45, 1.45);
+    this.landed = false;
+    this.yaw -= inp.look.x * LOOK * this.sens;
+    this.pitch = THREE.MathUtils.clamp(this.pitch - inp.look.y * LOOK * this.sens, -1.45, 1.45);
     _f.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     _r.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     _d.copy(_f).multiplyScalar(inp.move.y).addScaledVector(_r, inp.move.x);
@@ -52,7 +55,7 @@ export class Player {
     if (this.vy !== 0 || this.air > 0) {
       this.vy -= G * dt;
       this.air = Math.max(0, this.air + this.vy * dt);
-      if (this.air === 0) this.vy = 0;
+      if (this.air === 0) { this.vy = 0; this.landed = true; }
     }
     if (!raft.tileAt(this.local.x, this.local.z) && this.air < 0.4) this.fall();
   }

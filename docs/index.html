@@ -6,53 +6,102 @@
   <meta name="theme-color" content="#06121a">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Shark Survival · prototipo</title>
-  <style>[hidden]{display:none!important}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{overscroll-behavior:none;color:#eef6fa;-webkit-user-select:none;user-select:none;background:#06121a;height:100%;margin:0;font:15px/1.35 system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}canvas{width:100%;height:100%;display:block;position:fixed;inset:0}#touch{touch-action:none;position:fixed;inset:0}.hud{pointer-events:none;position:fixed}.panel{-webkit-backdrop-filter:blur(6px);background:#040e148c;border-radius:12px;padding:8px 10px}#stats{top:calc(10px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));gap:5px;width:172px;display:grid}.row{grid-template-columns:52px 1fr;align-items:center;gap:6px;font-size:12px;display:grid}.bar{background:#ffffff26;border-radius:4px;height:8px;overflow:hidden}.bar i{border-radius:4px;width:100%;height:100%;transition:width .3s linear;display:block}#barHealth{background:#ff5d5d}#barFood{background:#f2b24a}#barWater{background:#4cc3ff}#barAir{background:#d7f1ff}.row.low span{color:#ff8a8a}#inv{top:calc(10px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:60vw;display:flex}.chip{color:#eef6fa;pointer-events:auto;background:#040e148c;border:0;border-radius:10px;align-items:baseline;gap:5px;padding:7px 10px;font:600 13px system-ui,sans-serif;display:flex}.chip b{font-variant-numeric:tabular-nums;font-size:15px}button.chip{cursor:pointer;box-shadow:inset 0 0 0 1px #ffffff59}button.chip:active{background:#ffffff40}#buttons{right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));grid-template-columns:auto auto;place-items:end;gap:10px;display:grid}.btn{pointer-events:auto;touch-action:none;color:#06121a;cursor:pointer;background:#ebf6fad1;border:0;border-radius:50%;font:700 13px system-ui,sans-serif;box-shadow:0 2px 10px #00000040}.btn.small{width:58px;height:58px;font-size:11.5px}.btn.big{background:#ffd666eb;grid-row:span 2;width:92px;height:92px;font-size:15px}.btn.on,.btn:active{background:#7cf2a0}#smallBtns{grid-template-columns:repeat(2,58px);gap:10px;display:grid}#joy{pointer-events:none;background:#ffffff1f;border-radius:50%;width:112px;height:112px;position:fixed;top:0;left:0;box-shadow:inset 0 0 0 2px #ffffff59}#joyKnob{background:#fff9;border-radius:50%;width:50px;height:50px;position:absolute;top:31px;left:31px}#crosshair{background:#ffffffd9;border-radius:50%;width:6px;height:6px;margin:-3px 0 0 -3px;top:50%;left:50%;box-shadow:0 0 0 1px #00000059}#hint{left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));text-align:center;max-width:46vw;font-size:13px;transform:translate(-50%)}#toast{left:50%;top:calc(14px + env(safe-area-inset-top,0px));font-weight:600;transform:translate(-50%)}#warn{left:50%;top:calc(56px + env(safe-area-inset-top,0px));color:#ffd0c8;background:#780a0a99;font-weight:700;transform:translate(-50%)}#fps{left:calc(10px + env(safe-area-inset-left,0px));bottom:calc(6px + env(safe-area-inset-bottom,0px));opacity:.6;font-size:11px}#charge{background:#ffffff40;border-radius:3px;width:90px;height:6px;margin-left:-45px;top:calc(50% + 22px);left:50%;overflow:hidden}#chargeFill{background:#ffd666;width:0;height:100%}.overlay{text-align:center;z-index:5;background:#030c12b8;place-items:center;padding:24px;display:grid;position:fixed;inset:0}.overlay h1{letter-spacing:-.02em;margin:0;font-size:clamp(30px,6vw,46px);line-height:1.05}.overlay p{color:#cfe3ec;max-width:34em;margin:10px auto 0}.cta{color:#06121a;cursor:pointer;background:#ffd666;border:0;border-radius:999px;margin-top:18px;padding:13px 34px;font:700 17px system-ui,sans-serif}.cta:disabled{opacity:.5;cursor:default}#rotate{z-index:10;background:#06121a;display:none}#rotate svg{width:84px;height:84px;margin-bottom:14px}@media (orientation:portrait) and (pointer:coarse){#rotate{display:grid}}.small-print{color:#9fb8c4;font-size:12px}.small-print a{color:#cfe3ec}</style>
-  <script type="module" crossorigin src="./assets/index-BEfdMD6Q.js"></script>
+  <style>[hidden]{display:none!important}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{overscroll-behavior:none;color:#eef6fa;-webkit-user-select:none;user-select:none;background:#06121a;height:100%;margin:0;font:15px/1.35 system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}canvas{width:100%;height:100%;display:block;position:fixed;inset:0}#touch{touch-action:none;position:fixed;inset:0}.hud{pointer-events:none;position:fixed}.panel{-webkit-backdrop-filter:blur(6px);background:#040e148c;border-radius:12px;padding:7px 10px}svg.ic{fill:none;stroke:currentColor;stroke-width:2px;stroke-linecap:round;stroke-linejoin:round;flex:none;width:18px;height:18px}#stats{top:calc(8px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));gap:5px;width:150px;display:grid}.row{grid-template-columns:18px 1fr;align-items:center;gap:7px;display:grid}.bar{background:#ffffff26;border-radius:4px;height:8px;overflow:hidden}.bar i{border-radius:4px;width:100%;height:100%;transition:width .3s linear;display:block}#rowHealth{color:#ff7a7a}#barHealth{background:#ff5d5d}#rowFood{color:#f7c06a}#barFood{background:#f2b24a}#rowWater{color:#79d2ff}#barWater{background:#4cc3ff}#rowAir{color:#e4f6ff}#barAir{background:#d7f1ff}.row.low{animation:.8s steps(2,end) infinite blink}@keyframes blink{50%{opacity:.35}}#topRight{top:calc(8px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px));align-items:center;gap:6px;display:flex}.chip{color:#eef6fa;font-variant-numeric:tabular-nums;background:#040e148c;border:0;border-radius:10px;align-items:center;gap:5px;padding:6px 9px;font:700 14px system-ui,sans-serif;display:flex}button.chip,#pauseBtn{pointer-events:auto;cursor:pointer;box-shadow:inset 0 0 0 1px #ffffff4d}button.chip:active{background:#ffffff40}.chip.wood{color:#e9c391}.chip.plastic{color:#b9e8f5}.chip.food{color:#f7c06a}.chip.water{color:#79d2ff}#pauseBtn{color:#eef6fa;background:#040e148c;border:0;border-radius:10px;place-items:center;width:34px;height:34px;display:grid}#objective{top:calc(8px + env(safe-area-inset-top,0px));left:calc(168px + env(safe-area-inset-left,0px));min-width:150px;max-width:calc(100vw - 520px);font-size:12.5px}#objective b{color:#ffd666;font-weight:700}#toast{left:50%;top:calc(64px + env(safe-area-inset-top,0px));white-space:nowrap;font-weight:700;transform:translate(-50%)}#warn{left:50%;top:calc(102px + env(safe-area-inset-top,0px));color:#ffe1db;white-space:nowrap;background:#8c1010b8;font-weight:700;transform:translate(-50%)}#crosshair{background:#ffffffe6;border-radius:50%;width:6px;height:6px;margin:-3px 0 0 -3px;top:50%;left:50%;box-shadow:0 0 0 1px #00000059}#interact{color:#ffe9a8;text-shadow:0 1px 3px #000c;white-space:nowrap;font-size:13px;font-weight:700;top:calc(50% + 16px);left:50%;transform:translate(-50%)}#charge{background:#ffffff40;border-radius:3px;width:90px;height:6px;margin-left:-45px;top:calc(50% + 40px);left:50%;overflow:hidden}#chargeFill{background:#ffd666;width:0;height:100%}#fps{left:calc(10px + env(safe-area-inset-left,0px));bottom:calc(4px + env(safe-area-inset-bottom,0px));opacity:.5;font-size:10px}#arrow{filter:drop-shadow(0 0 4px #0009);border-bottom:26px solid #ff4d4d;border-left:13px solid #0000;border-right:13px solid #0000;width:0;height:0;top:0;left:0}#tileHp{background:#0000008c;border-radius:4px;width:64px;height:7px;margin-left:-32px;top:0;left:0;overflow:hidden;box-shadow:0 0 0 1px #fff6}#tileHp i{background:#ff6a4d;height:100%;display:block}#vignette{opacity:0;background:radial-gradient(#0000 55%,#c800008c);transition:opacity .15s;inset:0}#buttons{right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));align-items:flex-end;gap:10px;display:flex}#smallBtns{grid-template-columns:repeat(2,56px);gap:9px;display:grid}.btn{pointer-events:auto;touch-action:none;color:#06121a;cursor:pointer;background:#ebf6fad9;border:0;border-radius:50%;align-content:center;place-items:center;gap:1px;font:700 10px system-ui,sans-serif;display:grid;box-shadow:0 2px 10px #00000040}.btn svg.ic{width:22px;height:22px}.btn.small{width:56px;height:56px}.btn.big{background:#ffd666f0;width:94px;height:94px;font-size:13px}.btn.big svg.ic{width:30px;height:30px}.btn.on,.btn:active{background:#7cf2a0}#palette{left:50%;bottom:calc(12px + env(safe-area-inset-bottom,0px));gap:8px;display:flex;transform:translate(-50%)}.pick{pointer-events:auto;touch-action:none;color:#eef6fa;cursor:pointer;background:#040e14b3;border:0;border-radius:12px;justify-items:center;gap:2px;width:76px;padding:6px 4px;font:700 11px system-ui,sans-serif;display:grid;box-shadow:inset 0 0 0 1px #ffffff40}.pick small{color:#b9cfd9;font-size:10px;font-weight:600}.pick.on{color:#06121a;background:#ffd666f2}.pick.on small{color:#3b3220}#joy{pointer-events:none;background:#ffffff1f;border-radius:50%;width:112px;height:112px;position:fixed;top:0;left:0;box-shadow:inset 0 0 0 2px #ffffff59}#joyKnob{background:#fff9;border-radius:50%;width:50px;height:50px;position:absolute;top:31px;left:31px}.overlay{text-align:center;z-index:5;background:#030c12bd;place-items:center;padding:20px;display:grid;position:fixed;inset:0}.overlay h1{letter-spacing:-.02em;margin:0;font-size:clamp(28px,6vw,44px);line-height:1.05}.overlay p{color:#cfe3ec;max-width:36em;margin:8px auto 0}.ctas{flex-wrap:wrap;justify-content:center;gap:10px;margin-top:16px;display:flex}.cta{color:#06121a;cursor:pointer;background:#ffd666;border:0;border-radius:999px;padding:12px 30px;font:700 16px system-ui,sans-serif}.cta.alt{color:#eef6fa;background:#ffffff29}.cta:disabled{opacity:.5;cursor:default}.small-print{font-size:12px;color:#9fb8c4!important}.small-print a{color:#cfe3ec}.setting{justify-content:center;align-items:center;gap:12px;margin-top:12px;display:flex}.setting input{width:160px}#rotate{z-index:10;background:#06121a;display:none}#rotate svg{width:84px;height:84px;margin-bottom:14px}@media (orientation:portrait) and (pointer:coarse){#rotate{display:grid}}</style>
+  <script type="module" crossorigin src="./assets/index-CNww5avB.js"></script>
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute">
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></symbol>
+    <symbol id="i-food" viewBox="0 0 24 24"><path d="M3 12c3-5 9-6 14-2l4-3v10l-4-3c-5 4-11 3-14-2z"/><circle cx="7.5" cy="11" r="0.6"/></symbol>
+    <symbol id="i-water" viewBox="0 0 24 24"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></symbol>
+    <symbol id="i-air" viewBox="0 0 24 24"><circle cx="9" cy="14" r="4"/><circle cx="16" cy="7" r="2.5"/><circle cx="17.5" cy="16" r="1.5"/></symbol>
+    <symbol id="i-wood" viewBox="0 0 24 24"><path d="M3 7h18v4H3zM3 13h18v4H3z"/><path d="M7 9h4M13 15h5"/></symbol>
+    <symbol id="i-plastic" viewBox="0 0 24 24"><path d="M10 2h4v3l2 3v12a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V8l2-3z"/><path d="M8 12h8"/></symbol>
+    <symbol id="i-hook" viewBox="0 0 24 24"><path d="M12 3v10"/><path d="M12 13c0 5-7 5-7 0"/><path d="M12 13c0 5 7 5 7 0"/><path d="M9 6h6"/></symbol>
+    <symbol id="i-spear" viewBox="0 0 24 24"><path d="M4 20L16 8"/><path d="M14 6l6-2-2 6z"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 13V6a1.5 1.5 0 0 1 3 0v5M11 11V4.5a1.5 1.5 0 0 1 3 0V11M14 11V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-1a5 5 0 0 1-4-2l-3-4a1.5 1.5 0 0 1 2.3-2L8 14"/></symbol>
+    <symbol id="i-hammer" viewBox="0 0 24 24"><path d="M3 21l10-10"/><path d="M10 6l5-3 6 6-3 5-8-8z"/></symbol>
+    <symbol id="i-jump" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+    <symbol id="i-dive" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+    <symbol id="i-climb" viewBox="0 0 24 24"><path d="M8 3v18M16 3v18M8 8h8M8 13h8M8 18h8"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
+    <symbol id="i-tile" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 9.5h16M4 14.5h16"/></symbol>
+    <symbol id="i-still" viewBox="0 0 24 24"><circle cx="7" cy="7" r="3"/><path d="M7 1v1.5M1 7h1.5M2.8 2.8l1 1"/><path d="M16 9c3 4 4 6 4 8a4 4 0 0 1-8 0c0-2 1-4 4-8z"/></symbol>
+    <symbol id="i-rod" viewBox="0 0 24 24"><path d="M3 21L19 5"/><path d="M19 5v11"/><path d="M19 16a2 2 0 1 1-2 2"/></symbol>
+    <symbol id="i-repair" viewBox="0 0 24 24"><path d="M15 4a5 5 0 0 0 5 5l-10 10a2 2 0 0 1-3-3l10-10a5 5 0 0 1-2-2z"/></symbol>
+  </svg>
+
   <div id="touch"></div>
   <div id="joy" hidden><div id="joyKnob"></div></div>
+  <div id="vignette" class="hud"></div>
 
   <div id="stats" class="hud panel">
-    <div class="row" id="rowHealth"><span>Vida</span><div class="bar"><i id="barHealth"></i></div></div>
-    <div class="row"><span>Hambre</span><div class="bar"><i id="barFood"></i></div></div>
-    <div class="row"><span>Sed</span><div class="bar"><i id="barWater"></i></div></div>
-    <div class="row" id="rowAir" hidden><span>Aire</span><div class="bar"><i id="barAir"></i></div></div>
+    <div class="row" id="rowHealth"><svg class="ic"><use href="#i-heart"/></svg><div class="bar"><i id="barHealth"></i></div></div>
+    <div class="row" id="rowFood"><svg class="ic"><use href="#i-food"/></svg><div class="bar"><i id="barFood"></i></div></div>
+    <div class="row" id="rowWater"><svg class="ic"><use href="#i-water"/></svg><div class="bar"><i id="barWater"></i></div></div>
+    <div class="row" id="rowAir" hidden><svg class="ic"><use href="#i-air"/></svg><div class="bar"><i id="barAir"></i></div></div>
   </div>
 
-  <div id="inv" class="hud">
-    <span class="chip">Madera <b id="invWood">0</b></span>
-    <span class="chip">Plástico <b id="invPlastic">0</b></span>
-    <button class="chip" data-tap="eat" type="button">Comer <b id="invFood">0</b></button>
-    <button class="chip" data-tap="drink" type="button">Beber <b id="invWater">0</b></button>
+  <div id="topRight" class="hud">
+    <span class="chip wood"><svg class="ic"><use href="#i-wood"/></svg><b id="invWood">0</b></span>
+    <span class="chip plastic"><svg class="ic"><use href="#i-plastic"/></svg><b id="invPlastic">0</b></span>
+    <button class="chip food" data-tap="eat" type="button" title="Comer"><svg class="ic"><use href="#i-food"/></svg><b id="invFood">0</b></button>
+    <button class="chip water" data-tap="drink" type="button" title="Beber"><svg class="ic"><use href="#i-water"/></svg><b id="invWater">0</b></button>
+    <button id="pauseBtn" type="button" title="Pausa"><svg class="ic"><use href="#i-pause"/></svg></button>
   </div>
 
-  <div id="crosshair" class="hud"></div>
-  <div id="charge" class="hud" hidden><div id="chargeFill"></div></div>
-  <div id="hint" class="hud panel" hidden></div>
+  <div id="objective" class="hud panel" hidden></div>
   <div id="toast" class="hud panel" hidden></div>
   <div id="warn" class="hud panel" hidden></div>
+  <div id="crosshair" class="hud"></div>
+  <div id="interact" class="hud" hidden></div>
+  <div id="charge" class="hud" hidden><div id="chargeFill"></div></div>
+  <div id="arrow" class="hud" hidden></div>
+  <div id="tileHp" class="hud" hidden><i id="tileHpFill"></i></div>
   <div id="fps" class="hud"></div>
+
+  <div id="palette" class="hud" hidden>
+    <button class="pick" data-tap="pick:tile" type="button"><svg class="ic"><use href="#i-tile"/></svg>Casilla<small>2 madera · 1 plástico</small></button>
+    <button class="pick" data-tap="pick:still" type="button"><svg class="ic"><use href="#i-still"/></svg>Destilador<small>2 plástico · 1 madera</small></button>
+    <button class="pick" data-tap="pick:rod" type="button"><svg class="ic"><use href="#i-rod"/></svg>Sedal<small>2 madera · 1 plástico</small></button>
+    <button class="pick" data-tap="pick:repair" type="button"><svg class="ic"><use href="#i-repair"/></svg>Reparar<small>1 madera</small></button>
+  </div>
 
   <div id="buttons" class="hud">
     <div id="smallBtns">
-      <button id="btnClimb" class="btn small" data-tap="climb" type="button" hidden>Subir</button>
-      <button id="btnDive" class="btn small" data-hold="dive" type="button" hidden>Bucear</button>
-      <button id="btnJump" class="btn small" data-tap="jump" type="button">Saltar</button>
-      <button id="btnBuild" class="btn small" data-tap="build" type="button">Construir</button>
-      <button id="btnTool" class="btn small" data-tap="tool" type="button">Lanza</button>
+      <button id="btnClimb" class="btn small" data-tap="climb" type="button" hidden><svg class="ic"><use href="#i-climb"/></svg>Subir</button>
+      <button id="btnDive" class="btn small" data-hold="dive" type="button" hidden><svg class="ic"><use href="#i-dive"/></svg>Bucear</button>
+      <button id="btnJump" class="btn small" data-tap="jump" type="button"><svg class="ic"><use href="#i-jump"/></svg>Saltar</button>
+      <button id="btnBuild" class="btn small" data-tap="build" type="button"><svg class="ic"><use href="#i-hammer"/></svg>Construir</button>
+      <button id="btnTool" class="btn small" data-tap="tool" type="button"><svg class="ic"><use id="toolIcon" href="#i-spear"/></svg><span id="toolLabel">Lanza</span></button>
     </div>
-    <button id="btnAction" class="btn big" data-hold="action" type="button">Lanzar</button>
+    <button id="btnAction" class="btn big" data-hold="action" type="button"><svg class="ic"><use id="actIcon" href="#i-hook"/></svg><span id="actLabel">Lanzar</span></button>
   </div>
 
   <div id="start" class="overlay">
     <div>
       <h1>Shark Survival</h1>
-      <p>Prototipo. Sobrevive en una balsa en mar abierto: recoge restos con el gancho, amplía la balsa y defiéndela del tiburón con la lanza.</p>
-      <p id="helpTouch">Joystick a la izquierda para moverte, arrastra a la derecha para mirar. Mantén <b>Lanzar</b> para cargar el gancho y suéltalo; vuelve a mantenerlo para recogerlo.</p>
-      <p id="helpDesk" hidden>WASD para moverte, ratón para mirar, clic para la acción (mantén para cargar o recoger), Espacio salta, Q cambia de herramienta, B construye, C bucea, E sube a la balsa, F come, G bebe.</p>
-      <button id="play" class="cta" type="button" disabled>Cargando el océano…</button>
+      <p>Sobrevive en una balsa en mar abierto: recoge lo que flota, amplía la balsa, consigue agua y comida y mantén a raya al tiburón.</p>
+      <p id="helpTouch">Joystick a la izquierda para moverte, arrastra a la derecha para mirar. El botón grande hace lo que toca en cada momento.</p>
+      <p id="helpDesk" hidden>WASD para moverte, ratón para mirar, clic para la acción (mantén para cargar o recoger). Espacio salta, Q cambia de herramienta, B construye, C bucea, E sube a la balsa, F come, G bebe, Esc pausa.</p>
+      <div class="ctas">
+        <button id="play" class="cta" type="button" disabled>Cargando el océano…</button>
+        <button id="fresh" class="cta alt" type="button" hidden>Nueva partida</button>
+      </div>
       <p class="small-print">Océano: <a href="https://github.com/IanCadle/Ultra-Water" target="_blank" rel="noopener">Ultra-Water</a> (MIT) · <a href="licenses/ultra-water-LICENSE.txt" target="_blank">licencia</a></p>
+    </div>
+  </div>
+
+  <div id="pause" class="overlay" hidden>
+    <div>
+      <h1>Pausa</h1>
+      <p id="pauseInfo"></p>
+      <div class="setting"><span>Sensibilidad</span><input id="sens" type="range" min="0.4" max="2" step="0.1" value="1"></div>
+      <div class="ctas">
+        <button id="resume" class="cta" type="button">Continuar</button>
+        <button id="soundBtn" class="cta alt" type="button">Sonido: sí</button>
+        <button id="restart" class="cta alt" type="button">Empezar de cero</button>
+      </div>
     </div>
   </div>
 
@@ -60,7 +109,7 @@
     <div>
       <h1>Has muerto</h1>
       <p id="overCause"></p>
-      <button id="again" class="cta" type="button">Volver a empezar</button>
+      <div class="ctas"><button id="again" class="cta" type="button">Volver a empezar</button></div>
     </div>
   </div>
 

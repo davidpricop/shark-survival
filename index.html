@@ -14,99 +14,173 @@
     canvas { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
     #touch { position: fixed; inset: 0; touch-action: none; }
     .hud { position: fixed; pointer-events: none; }
-    .panel { background: rgba(4, 14, 20, 0.55); border-radius: 12px; padding: 8px 10px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+    .panel { background: rgba(4, 14, 20, 0.55); border-radius: 12px; padding: 7px 10px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+    svg.ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
-    #stats { top: calc(10px + env(safe-area-inset-top, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)); width: 172px; display: grid; gap: 5px; }
-    .row { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 6px; font-size: 12px; }
+    #stats { top: calc(8px + env(safe-area-inset-top, 0px)); left: calc(8px + env(safe-area-inset-left, 0px)); width: 150px; display: grid; gap: 5px; }
+    .row { display: grid; grid-template-columns: 18px 1fr; align-items: center; gap: 7px; }
     .bar { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.15); overflow: hidden; }
     .bar i { display: block; height: 100%; width: 100%; border-radius: 4px; transition: width 0.3s linear; }
-    #barHealth { background: #ff5d5d; } #barFood { background: #f2b24a; } #barWater { background: #4cc3ff; } #barAir { background: #d7f1ff; }
-    .row.low span { color: #ff8a8a; }
+    #rowHealth { color: #ff7a7a; } #barHealth { background: #ff5d5d; }
+    #rowFood { color: #f7c06a; } #barFood { background: #f2b24a; }
+    #rowWater { color: #79d2ff; } #barWater { background: #4cc3ff; }
+    #rowAir { color: #e4f6ff; } #barAir { background: #d7f1ff; }
+    .row.low { animation: blink 0.8s steps(2) infinite; }
+    @keyframes blink { 50% { opacity: 0.35; } }
 
-    #inv { top: calc(10px + env(safe-area-inset-top, 0px)); right: calc(10px + env(safe-area-inset-right, 0px)); display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 60vw; }
-    .chip { display: flex; align-items: baseline; gap: 5px; padding: 7px 10px; border: 0; border-radius: 10px; font: 600 13px system-ui, sans-serif;
-      color: #eef6fa; background: rgba(4, 14, 20, 0.55); pointer-events: auto; }
-    .chip b { font-size: 15px; font-variant-numeric: tabular-nums; }
-    button.chip { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); cursor: pointer; }
+    #topRight { top: calc(8px + env(safe-area-inset-top, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)); display: flex; gap: 6px; align-items: center; }
+    .chip { display: flex; align-items: center; gap: 5px; padding: 6px 9px; border: 0; border-radius: 10px; font: 700 14px system-ui, sans-serif;
+      color: #eef6fa; background: rgba(4, 14, 20, 0.55); font-variant-numeric: tabular-nums; }
+    button.chip, #pauseBtn { pointer-events: auto; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3); }
     button.chip:active { background: rgba(255, 255, 255, 0.25); }
+    .chip.wood { color: #e9c391; } .chip.plastic { color: #b9e8f5; } .chip.food { color: #f7c06a; } .chip.water { color: #79d2ff; }
+    #pauseBtn { width: 34px; height: 34px; border: 0; border-radius: 10px; color: #eef6fa; background: rgba(4, 14, 20, 0.55); display: grid; place-items: center; }
 
-    #buttons { right: calc(14px + env(safe-area-inset-right, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-      display: grid; grid-template-columns: auto auto; gap: 10px; align-items: end; justify-items: end; }
-    .btn { pointer-events: auto; touch-action: none; border: 0; border-radius: 50%; font: 700 13px system-ui, sans-serif; color: #06121a;
-      background: rgba(235, 246, 250, 0.82); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25); cursor: pointer; }
-    .btn.small { width: 58px; height: 58px; font-size: 11.5px; }
-    .btn.big { width: 92px; height: 92px; font-size: 15px; background: rgba(255, 214, 102, 0.92); grid-row: span 2; }
+    #objective { top: calc(8px + env(safe-area-inset-top, 0px)); left: calc(168px + env(safe-area-inset-left, 0px)); max-width: calc(100vw - 520px); min-width: 150px; font-size: 12.5px; }
+    #objective b { color: #ffd666; font-weight: 700; }
+    #toast { left: 50%; top: calc(64px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); font-weight: 700; white-space: nowrap; }
+    #warn { left: 50%; top: calc(102px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); color: #ffe1db; background: rgba(140, 16, 16, 0.72); font-weight: 700; white-space: nowrap; }
+    #crosshair { left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255, 255, 255, 0.9); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); }
+    #interact { left: 50%; top: calc(50% + 16px); transform: translateX(-50%); font-size: 13px; font-weight: 700; color: #ffe9a8; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); white-space: nowrap; }
+    #charge { left: 50%; top: calc(50% + 40px); width: 90px; height: 6px; margin-left: -45px; border-radius: 3px; background: rgba(255, 255, 255, 0.25); overflow: hidden; }
+    #chargeFill { height: 100%; width: 0; background: #ffd666; }
+    #fps { left: calc(10px + env(safe-area-inset-left, 0px)); bottom: calc(4px + env(safe-area-inset-bottom, 0px)); font-size: 10px; opacity: 0.5; }
+    #arrow { left: 0; top: 0; width: 0; height: 0; border-left: 13px solid transparent; border-right: 13px solid transparent; border-bottom: 26px solid #ff4d4d;
+      filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.6)); }
+    #tileHp { left: 0; top: 0; width: 64px; height: 7px; margin-left: -32px; border-radius: 4px; background: rgba(0, 0, 0, 0.55); overflow: hidden; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.4); }
+    #tileHp i { display: block; height: 100%; background: #ff6a4d; }
+    #vignette { inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 55%, rgba(200, 0, 0, 0.55)); transition: opacity 0.15s; }
+
+    #buttons { right: calc(12px + env(safe-area-inset-right, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 10px; align-items: flex-end; }
+    #smallBtns { display: grid; grid-template-columns: repeat(2, 56px); gap: 9px; }
+    .btn { pointer-events: auto; touch-action: none; border: 0; border-radius: 50%; color: #06121a; background: rgba(235, 246, 250, 0.85);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25); cursor: pointer; display: grid; place-items: center; align-content: center; gap: 1px; font: 700 10px system-ui, sans-serif; }
+    .btn svg.ic { width: 22px; height: 22px; }
+    .btn.small { width: 56px; height: 56px; }
+    .btn.big { width: 94px; height: 94px; font-size: 13px; background: rgba(255, 214, 102, 0.94); }
+    .btn.big svg.ic { width: 30px; height: 30px; }
     .btn.on, .btn:active { background: #7cf2a0; }
-    #smallBtns { display: grid; grid-template-columns: repeat(2, 58px); gap: 10px; }
+
+    #palette { left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; gap: 8px; }
+    .pick { pointer-events: auto; touch-action: none; width: 76px; padding: 6px 4px; border: 0; border-radius: 12px; display: grid; justify-items: center; gap: 2px;
+      font: 700 11px system-ui, sans-serif; color: #eef6fa; background: rgba(4, 14, 20, 0.7); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25); cursor: pointer; }
+    .pick small { font-weight: 600; font-size: 10px; color: #b9cfd9; }
+    .pick.on { background: rgba(255, 214, 102, 0.95); color: #06121a; }
+    .pick.on small { color: #3b3220; }
 
     #joy { position: fixed; left: 0; top: 0; width: 112px; height: 112px; border-radius: 50%; pointer-events: none;
       background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.35); }
     #joyKnob { position: absolute; left: 31px; top: 31px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255, 255, 255, 0.6); }
 
-    #crosshair { left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); }
-    #hint { left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); max-width: 46vw; text-align: center; font-size: 13px; }
-    #toast { left: 50%; top: calc(14px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); font-weight: 600; }
-    #warn { left: 50%; top: calc(56px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); color: #ffd0c8; background: rgba(120, 10, 10, 0.6); font-weight: 700; }
-    #fps { left: calc(10px + env(safe-area-inset-left, 0px)); bottom: calc(6px + env(safe-area-inset-bottom, 0px)); font-size: 11px; opacity: 0.6; }
-    #charge { left: 50%; top: calc(50% + 22px); width: 90px; height: 6px; margin-left: -45px; border-radius: 3px; background: rgba(255, 255, 255, 0.25); overflow: hidden; }
-    #chargeFill { height: 100%; width: 0; background: #ffd666; }
-
-    .overlay { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; background: rgba(3, 12, 18, 0.72); text-align: center; z-index: 5; }
-    .overlay h1 { margin: 0; font-size: clamp(30px, 6vw, 46px); line-height: 1.05; letter-spacing: -0.02em; }
-    .overlay p { margin: 10px auto 0; max-width: 34em; color: #cfe3ec; }
-    .cta { margin-top: 18px; padding: 13px 34px; border: 0; border-radius: 999px; font: 700 17px system-ui, sans-serif; color: #06121a; background: #ffd666; cursor: pointer; }
+    .overlay { position: fixed; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(3, 12, 18, 0.74); text-align: center; z-index: 5; }
+    .overlay h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); line-height: 1.05; letter-spacing: -0.02em; }
+    .overlay p { margin: 8px auto 0; max-width: 36em; color: #cfe3ec; }
+    .ctas { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 16px; }
+    .cta { padding: 12px 30px; border: 0; border-radius: 999px; font: 700 16px system-ui, sans-serif; color: #06121a; background: #ffd666; cursor: pointer; }
+    .cta.alt { color: #eef6fa; background: rgba(255, 255, 255, 0.16); }
     .cta:disabled { opacity: 0.5; cursor: default; }
+    .small-print { font-size: 12px; color: #9fb8c4 !important; }
+    .small-print a { color: #cfe3ec; }
+    .setting { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 12px; }
+    .setting input { width: 160px; }
     #rotate { display: none; z-index: 10; background: #06121a; }
     #rotate svg { width: 84px; height: 84px; margin-bottom: 14px; }
     @media (orientation: portrait) and (pointer: coarse) { #rotate { display: grid; } }
-    .small-print { font-size: 12px; color: #9fb8c4; }
-    .small-print a { color: #cfe3ec; }
   </style>
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute">
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></symbol>
+    <symbol id="i-food" viewBox="0 0 24 24"><path d="M3 12c3-5 9-6 14-2l4-3v10l-4-3c-5 4-11 3-14-2z"/><circle cx="7.5" cy="11" r="0.6"/></symbol>
+    <symbol id="i-water" viewBox="0 0 24 24"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></symbol>
+    <symbol id="i-air" viewBox="0 0 24 24"><circle cx="9" cy="14" r="4"/><circle cx="16" cy="7" r="2.5"/><circle cx="17.5" cy="16" r="1.5"/></symbol>
+    <symbol id="i-wood" viewBox="0 0 24 24"><path d="M3 7h18v4H3zM3 13h18v4H3z"/><path d="M7 9h4M13 15h5"/></symbol>
+    <symbol id="i-plastic" viewBox="0 0 24 24"><path d="M10 2h4v3l2 3v12a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V8l2-3z"/><path d="M8 12h8"/></symbol>
+    <symbol id="i-hook" viewBox="0 0 24 24"><path d="M12 3v10"/><path d="M12 13c0 5-7 5-7 0"/><path d="M12 13c0 5 7 5 7 0"/><path d="M9 6h6"/></symbol>
+    <symbol id="i-spear" viewBox="0 0 24 24"><path d="M4 20L16 8"/><path d="M14 6l6-2-2 6z"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 13V6a1.5 1.5 0 0 1 3 0v5M11 11V4.5a1.5 1.5 0 0 1 3 0V11M14 11V6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-1a5 5 0 0 1-4-2l-3-4a1.5 1.5 0 0 1 2.3-2L8 14"/></symbol>
+    <symbol id="i-hammer" viewBox="0 0 24 24"><path d="M3 21l10-10"/><path d="M10 6l5-3 6 6-3 5-8-8z"/></symbol>
+    <symbol id="i-jump" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+    <symbol id="i-dive" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+    <symbol id="i-climb" viewBox="0 0 24 24"><path d="M8 3v18M16 3v18M8 8h8M8 13h8M8 18h8"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
+    <symbol id="i-tile" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 9.5h16M4 14.5h16"/></symbol>
+    <symbol id="i-still" viewBox="0 0 24 24"><circle cx="7" cy="7" r="3"/><path d="M7 1v1.5M1 7h1.5M2.8 2.8l1 1"/><path d="M16 9c3 4 4 6 4 8a4 4 0 0 1-8 0c0-2 1-4 4-8z"/></symbol>
+    <symbol id="i-rod" viewBox="0 0 24 24"><path d="M3 21L19 5"/><path d="M19 5v11"/><path d="M19 16a2 2 0 1 1-2 2"/></symbol>
+    <symbol id="i-repair" viewBox="0 0 24 24"><path d="M15 4a5 5 0 0 0 5 5l-10 10a2 2 0 0 1-3-3l10-10a5 5 0 0 1-2-2z"/></symbol>
+  </svg>
+
   <div id="touch"></div>
   <div id="joy" hidden><div id="joyKnob"></div></div>
+  <div id="vignette" class="hud"></div>
 
   <div id="stats" class="hud panel">
-    <div class="row" id="rowHealth"><span>Vida</span><div class="bar"><i id="barHealth"></i></div></div>
-    <div class="row"><span>Hambre</span><div class="bar"><i id="barFood"></i></div></div>
-    <div class="row"><span>Sed</span><div class="bar"><i id="barWater"></i></div></div>
-    <div class="row" id="rowAir" hidden><span>Aire</span><div class="bar"><i id="barAir"></i></div></div>
+    <div class="row" id="rowHealth"><svg class="ic"><use href="#i-heart"/></svg><div class="bar"><i id="barHealth"></i></div></div>
+    <div class="row" id="rowFood"><svg class="ic"><use href="#i-food"/></svg><div class="bar"><i id="barFood"></i></div></div>
+    <div class="row" id="rowWater"><svg class="ic"><use href="#i-water"/></svg><div class="bar"><i id="barWater"></i></div></div>
+    <div class="row" id="rowAir" hidden><svg class="ic"><use href="#i-air"/></svg><div class="bar"><i id="barAir"></i></div></div>
   </div>
 
-  <div id="inv" class="hud">
-    <span class="chip">Madera <b id="invWood">0</b></span>
-    <span class="chip">Plástico <b id="invPlastic">0</b></span>
-    <button class="chip" data-tap="eat" type="button">Comer <b id="invFood">0</b></button>
-    <button class="chip" data-tap="drink" type="button">Beber <b id="invWater">0</b></button>
+  <div id="topRight" class="hud">
+    <span class="chip wood"><svg class="ic"><use href="#i-wood"/></svg><b id="invWood">0</b></span>
+    <span class="chip plastic"><svg class="ic"><use href="#i-plastic"/></svg><b id="invPlastic">0</b></span>
+    <button class="chip food" data-tap="eat" type="button" title="Comer"><svg class="ic"><use href="#i-food"/></svg><b id="invFood">0</b></button>
+    <button class="chip water" data-tap="drink" type="button" title="Beber"><svg class="ic"><use href="#i-water"/></svg><b id="invWater">0</b></button>
+    <button id="pauseBtn" type="button" title="Pausa"><svg class="ic"><use href="#i-pause"/></svg></button>
   </div>
 
-  <div id="crosshair" class="hud"></div>
-  <div id="charge" class="hud" hidden><div id="chargeFill"></div></div>
-  <div id="hint" class="hud panel" hidden></div>
+  <div id="objective" class="hud panel" hidden></div>
   <div id="toast" class="hud panel" hidden></div>
   <div id="warn" class="hud panel" hidden></div>
+  <div id="crosshair" class="hud"></div>
+  <div id="interact" class="hud" hidden></div>
+  <div id="charge" class="hud" hidden><div id="chargeFill"></div></div>
+  <div id="arrow" class="hud" hidden></div>
+  <div id="tileHp" class="hud" hidden><i id="tileHpFill"></i></div>
   <div id="fps" class="hud"></div>
+
+  <div id="palette" class="hud" hidden>
+    <button class="pick" data-tap="pick:tile" type="button"><svg class="ic"><use href="#i-tile"/></svg>Casilla<small>2 madera · 1 plástico</small></button>
+    <button class="pick" data-tap="pick:still" type="button"><svg class="ic"><use href="#i-still"/></svg>Destilador<small>2 plástico · 1 madera</small></button>
+    <button class="pick" data-tap="pick:rod" type="button"><svg class="ic"><use href="#i-rod"/></svg>Sedal<small>2 madera · 1 plástico</small></button>
+    <button class="pick" data-tap="pick:repair" type="button"><svg class="ic"><use href="#i-repair"/></svg>Reparar<small>1 madera</small></button>
+  </div>
 
   <div id="buttons" class="hud">
     <div id="smallBtns">
-      <button id="btnClimb" class="btn small" data-tap="climb" type="button" hidden>Subir</button>
-      <button id="btnDive" class="btn small" data-hold="dive" type="button" hidden>Bucear</button>
-      <button id="btnJump" class="btn small" data-tap="jump" type="button">Saltar</button>
-      <button id="btnBuild" class="btn small" data-tap="build" type="button">Construir</button>
-      <button id="btnTool" class="btn small" data-tap="tool" type="button">Lanza</button>
+      <button id="btnClimb" class="btn small" data-tap="climb" type="button" hidden><svg class="ic"><use href="#i-climb"/></svg>Subir</button>
+      <button id="btnDive" class="btn small" data-hold="dive" type="button" hidden><svg class="ic"><use href="#i-dive"/></svg>Bucear</button>
+      <button id="btnJump" class="btn small" data-tap="jump" type="button"><svg class="ic"><use href="#i-jump"/></svg>Saltar</button>
+      <button id="btnBuild" class="btn small" data-tap="build" type="button"><svg class="ic"><use href="#i-hammer"/></svg>Construir</button>
+      <button id="btnTool" class="btn small" data-tap="tool" type="button"><svg class="ic"><use id="toolIcon" href="#i-spear"/></svg><span id="toolLabel">Lanza</span></button>
     </div>
-    <button id="btnAction" class="btn big" data-hold="action" type="button">Lanzar</button>
+    <button id="btnAction" class="btn big" data-hold="action" type="button"><svg class="ic"><use id="actIcon" href="#i-hook"/></svg><span id="actLabel">Lanzar</span></button>
   </div>
 
   <div id="start" class="overlay">
     <div>
       <h1>Shark Survival</h1>
-      <p>Prototipo. Sobrevive en una balsa en mar abierto: recoge restos con el gancho, amplía la balsa y defiéndela del tiburón con la lanza.</p>
-      <p id="helpTouch">Joystick a la izquierda para moverte, arrastra a la derecha para mirar. Mantén <b>Lanzar</b> para cargar el gancho y suéltalo; vuelve a mantenerlo para recogerlo.</p>
-      <p id="helpDesk" hidden>WASD para moverte, ratón para mirar, clic para la acción (mantén para cargar o recoger), Espacio salta, Q cambia de herramienta, B construye, C bucea, E sube a la balsa, F come, G bebe.</p>
-      <button id="play" class="cta" type="button" disabled>Cargando el océano…</button>
+      <p>Sobrevive en una balsa en mar abierto: recoge lo que flota, amplía la balsa, consigue agua y comida y mantén a raya al tiburón.</p>
+      <p id="helpTouch">Joystick a la izquierda para moverte, arrastra a la derecha para mirar. El botón grande hace lo que toca en cada momento.</p>
+      <p id="helpDesk" hidden>WASD para moverte, ratón para mirar, clic para la acción (mantén para cargar o recoger). Espacio salta, Q cambia de herramienta, B construye, C bucea, E sube a la balsa, F come, G bebe, Esc pausa.</p>
+      <div class="ctas">
+        <button id="play" class="cta" type="button" disabled>Cargando el océano…</button>
+        <button id="fresh" class="cta alt" type="button" hidden>Nueva partida</button>
+      </div>
       <p class="small-print">Océano: <a href="https://github.com/IanCadle/Ultra-Water" target="_blank" rel="noopener">Ultra-Water</a> (MIT) · <a href="licenses/ultra-water-LICENSE.txt" target="_blank">licencia</a></p>
+    </div>
+  </div>
+
+  <div id="pause" class="overlay" hidden>
+    <div>
+      <h1>Pausa</h1>
+      <p id="pauseInfo"></p>
+      <div class="setting"><span>Sensibilidad</span><input id="sens" type="range" min="0.4" max="2" step="0.1" value="1"></div>
+      <div class="ctas">
+        <button id="resume" class="cta" type="button">Continuar</button>
+        <button id="soundBtn" class="cta alt" type="button">Sonido: sí</button>
+        <button id="restart" class="cta alt" type="button">Empezar de cero</button>
+      </div>
     </div>
   </div>
 
@@ -114,7 +188,7 @@
     <div>
       <h1>Has muerto</h1>
       <p id="overCause"></p>
-      <button id="again" class="cta" type="button">Volver a empezar</button>
+      <div class="ctas"><button id="again" class="cta" type="button">Volver a empezar</button></div>
     </div>
   </div>
 

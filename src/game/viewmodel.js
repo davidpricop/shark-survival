@@ -4,6 +4,21 @@ import * as THREE from 'three';
 // camera and lights, so it never clips into the deck or the waves.
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion();
 
+// a right hand and forearm, hand at the origin, the arm running down, right and back
+function makeArm(skin, sleeve) {
+  const g = new THREE.Group(), d = new THREE.Vector3(0.45, -0.55, 0.7).normalize();
+  const align = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
+  const hand = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 10).scale(1, 0.8, 1.15), skin);
+  const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.038, 0.3, 4, 10), skin);
+  fore.quaternion.copy(align);
+  fore.position.copy(d).multiplyScalar(0.21);
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.24, 12), sleeve);
+  cuff.quaternion.copy(align);
+  cuff.position.copy(d).multiplyScalar(0.47);
+  g.add(hand, fore, cuff);
+  return g;
+}
+
 export class ViewModel {
   constructor() {
     this.scene = new THREE.Scene();
@@ -40,6 +55,14 @@ export class ViewModel {
     this.spear.rotation.set(0.08, 0.06, 0);
     this.spearBase = this.spear.position.clone();
 
+    const skin = new THREE.MeshStandardMaterial({ color: 0xc89272, roughness: 0.75 });
+    const sleeve = new THREE.MeshStandardMaterial({ color: 0x3c5868, roughness: 0.9 });
+    const hookArm = makeArm(skin, sleeve);
+    hookArm.position.set(0.02, -0.03, 0.03);
+    this.hook.add(hookArm);
+    const spearArm = makeArm(skin, sleeve);
+    spearArm.position.set(0, -0.035, 0.18);
+    this.spear.add(spearArm);
     this.scene.add(this.hook, this.spear);
     this.tool = 'hook';
     this.set('hook');

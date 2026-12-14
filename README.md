@@ -3,7 +3,8 @@
 Juego de supervivencia en una balsa en mar abierto, para el navegador del móvil, hecho con three.js.
 
 - Jugar: https://davidpricop.github.io/shark-survival/
-- Recoge restos flotantes con el gancho, amplía la balsa, come, bebe y defiéndela del tiburón con la lanza.
+- Recoge restos flotantes con el gancho (un arco muestra dónde caerá y qué recogerá), amplía y repara la balsa, construye un destilador solar y un sedal de pesca, y defiéndela del tiburón.
+- Sonido y texturas generados por código, guardado automático en el navegador, solo en horizontal.
 
 ## Desarrollo
 
