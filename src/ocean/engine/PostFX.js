@@ -232,9 +232,15 @@ void main() {
     dark = dr.z;
   }
 
-  vec3 c = (texture(tHdr, uv).rgb + texture(tBloom, uv).rgb * uBloom) * (ex * (1.0 - dark));
+  vec3 hdr = texture(tHdr, uv).rgb;
+  // Shark Survival: a light unsharp mask, so a frame rendered below the screen's resolution keeps its edges
+  vec2 px = 1.0 / vec2(textureSize(tHdr, 0));
+  vec3 soft = (texture(tHdr, uv + vec2(px.x, 0.0)).rgb + texture(tHdr, uv - vec2(px.x, 0.0)).rgb
+    + texture(tHdr, uv + vec2(0.0, px.y)).rgb + texture(tHdr, uv - vec2(0.0, px.y)).rgb) * 0.25;
+  hdr += clamp(hdr - soft, -0.25 * hdr, 0.25 * hdr) * 0.55;
+  vec3 c = (hdr + texture(tBloom, uv).rgb * uBloom) * (ex * (1.0 - dark));
   vec2 d = (vUv - 0.5) * 1.41421356; // |d|^2 = 1 at corners
-  c = agx(c) * (1.0 - 0.08 * dot(d, d));
+  c = agx(c) * (1.0 - 0.2 * dot(d, d) * dot(d, d));   // Shark Survival: a deeper, later vignette
   vec3 o = mix(pow(c, vec3(1.0 / 2.4)) * 1.055 - 0.055, c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308))));
 
   // TPDF dither, +-1/255, after sRGB encoding and before the 8-bit store

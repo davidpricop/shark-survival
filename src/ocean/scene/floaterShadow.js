@@ -15,6 +15,9 @@ float floatShadow(vec3 p) {
   return texture(uFloatShadow, vec3(sc.xy, sc.z - uFloatShadowBias));
 }`;
 
+// Shark Survival: objects on this layer cast a shadow without being drawn (the player's body)
+export const SHADOW_ONLY_LAYER = 2;
+
 const _c = new THREE.Vector3();
 
 export class FloaterShadow {
@@ -24,6 +27,7 @@ export class FloaterShadow {
     depth.minFilter = depth.magFilter = THREE.LinearFilter;
     this.target = new THREE.WebGLRenderTarget(size, size, { format: THREE.RedFormat, depthTexture: depth, generateMipmaps: false });
     this.camera = new THREE.OrthographicCamera();
+    this.camera.layers.enable(SHADOW_ONLY_LAYER);
     this.material = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
     this.uniforms = {
       uFloatShadow: { value: depth },
@@ -32,18 +36,25 @@ export class FloaterShadow {
     };
   }
 
-  // root: a Scene holding only the floaters; bodies: [{ pos, radius }]; sunDir: towards the sun
-  update(renderer, root, bodies, sunDir) {
+  // root: a Scene holding only the floaters; bodies: [{ pos, radius }]; sunDir: towards the sun.
+  // Shark Survival: focus = { center, radius } keeps the map tight around one spot (the raft)
+  // instead of fitting every body, so what is near gets a crisp shadow (far pieces get none).
+  update(renderer, root, bodies, sunDir, focus = null) {
     const u = this.uniforms;
     // the depth texture gets its compare mode when first rendered; until then any
     // shadow sampler bound to it fails the draw
     if (!this.ready) { this.clear(renderer); this.ready = true; }
     if (!bodies.length || sunDir.y <= 0.01) { u.uFloatShadowBias.value = 0; return; }
-    _c.set(0, 0, 0);
-    for (const b of bodies) _c.add(b.pos);
-    _c.divideScalar(bodies.length);
     let r = 1;
-    for (const b of bodies) r = Math.max(r, b.pos.distanceTo(_c) + b.radius);
+    if (focus) {
+      _c.copy(focus.center);
+      r = focus.radius;
+    } else {
+      _c.set(0, 0, 0);
+      for (const b of bodies) _c.add(b.pos);
+      _c.divideScalar(bodies.length);
+      for (const b of bodies) r = Math.max(r, b.pos.distanceTo(_c) + b.radius);
+    }
     // receivers lie along the light rays behind the casters, so the xy footprint is just
     // the casters'; depth runs far past them for the seabed under a low sun
     const cam = this.camera;
@@ -55,9 +66,18 @@ export class FloaterShadow {
     cam.lookAt(_c);
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
+    if (focus) {   // follow the focus in whole texels, so shadow edges don't crawl as it drifts
+      const e = cam.matrixWorld.elements, texel = (2 * r) / this.target.width;
+      for (const o of [0, 4]) {
+        const d = cam.position.x * e[o] + cam.position.y * e[o + 1] + cam.position.z * e[o + 2];
+        const s = Math.round(d / texel) * texel - d;
+        cam.position.x += e[o] * s; cam.position.y += e[o + 1] * s; cam.position.z += e[o + 2] * s;
+      }
+      cam.updateMatrixWorld();
+    }
     u.uFloatShadowMatrix.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)
       .multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
-    u.uFloatShadowBias.value = 0.03 / (cam.far - cam.near);
+    u.uFloatShadowBias.value = (focus?.bias ?? 0.03) / (cam.far - cam.near);
 
     const prev = renderer.getRenderTarget();
     root.overrideMaterial = this.material;

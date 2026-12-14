@@ -1,12 +1,15 @@
 // Touch: left part of the screen = floating joystick, right part = drag to look.
 // On-screen buttons carry data-hold (held while pressed, also a tap on press) or data-tap.
-// Desktop (for testing): WASD, mouse look with pointer lock, left click = action,
-// Space jump, C dive, Q tool, B build, E climb, F eat, G drink.
+// Desktop: WASD, mouse look with pointer lock, left click = action (hold to charge or reel),
+// Space jump, C dive, Q or the wheel tool, B build, 1-4 what to build, E climb, F eat, G drink.
 const JOY_R = 56;          // joystick travel (px)
 const MOUSE_SCALE = 0.45;  // mouse counts -> touch-pixel equivalents
 const DRAG_DEAD = 6;       // px a finger on a button must slide before it turns the camera
 
-const KEY_TAPS = { KeyQ: 'tool', KeyB: 'build', KeyE: 'climb', KeyF: 'eat', KeyG: 'drink', Space: 'jump' };
+const KEY_TAPS = {
+  KeyQ: 'tool', KeyB: 'build', KeyE: 'climb', KeyF: 'eat', KeyG: 'drink', Space: 'jump',
+  Digit1: 'pick:tile', Digit2: 'pick:still', Digit3: 'pick:rod', Digit4: 'pick:repair',
+};
 const KEY_HOLDS = { Space: 'jump', KeyC: 'dive' };
 
 export class Input {
@@ -86,6 +89,7 @@ export class Input {
       this.look.y += e.movementY * MOUSE_SCALE;
     });
     addEventListener('mouseup', (e) => { if (e.button === 0) this.held.delete('action'); });
+    addEventListener('wheel', () => { if (this.enabled && document.pointerLockElement === surface) this.taps.add('tool'); }, { passive: true });
     addEventListener('blur', () => { this.keys.clear(); this.held.clear(); });
   }
 

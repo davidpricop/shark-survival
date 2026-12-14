@@ -19,7 +19,8 @@ function prepare(world) {
   scene.traverse((o) => {
     if (!o.isMesh) return;
     const old = o.material;
-    o.material = new THREE.MeshStandardMaterial({ map: old.map, roughness: 0.4, metalness: 0, side: THREE.DoubleSide });
+    // wet skin; the painted texture is pale for a lit material, so it is toned down
+    o.material = new THREE.MeshStandardMaterial({ map: old.map, color: 0x8b9298, roughness: 0.33, metalness: 0, side: THREE.DoubleSide });
     world.patchMaterial(o.material);
     old.dispose();
     o.castShadow = false;
@@ -49,10 +50,10 @@ export class Shark {
     this.mixer = m.mixer;
     this.clips = m.clips;
     this.snout = m.snout;                     // metres from the centre to the tip of the snout
-    this.cruiseDepth = Math.max(0.45, m.fin - 0.35);   // about 35 cm of dorsal fin out of the water
+    this.cruiseDepth = Math.max(0.45, m.fin - 0.2);    // the tip of the dorsal fin cuts the surface, the back stays under
     this.action = null;
     this.play(CLIP.cruise, 0);
-    world.scene.add(this.root);
+    world.floaters.scene.add(this.root);   // with the floaters, so it casts their sharp shadows
     this.raft = raft;
     this.pos = raft.body.pos.clone().add(new THREE.Vector3(16, -0.6, 4));
     this.head = this.pos.clone();             // snout end, for reach and splashes

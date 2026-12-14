@@ -4,7 +4,8 @@ Juego de supervivencia en una balsa en mar abierto, para el navegador del móvil
 
 - Jugar: https://davidpricop.github.io/shark-survival/
 - Recoge restos flotantes con el gancho (un arco muestra dónde caerá y qué recogerá), amplía y repara la balsa, construye un destilador solar y un sedal de pesca, y defiéndela del tiburón.
-- Restos flotantes, balsa y herramientas con modelos y texturas escaneados de objetos reales. Sonido generado por código, guardado automático en el navegador, solo en horizontal.
+- Restos flotantes, balsa y herramientas con modelos y texturas escaneados de objetos reales, luz de atardecer con sombras, y física en lo que flota: la cuerda del gancho cuelga y flota, lo que engancha se arrastra por el agua y los restos chocan con la balsa.
+- Móvil (táctil, solo en horizontal) y PC (WASD, ratón, teclas en cada botón). Sonido generado por código y guardado automático en el navegador.
 
 ## Desarrollo
 

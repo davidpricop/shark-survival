@@ -39,8 +39,8 @@ export class OceanWorld {
 
     this.mobile = mobile;
     this.quality = mobile
-      ? { resolution: 0.6, msaa: 2, reflections: true, reflectionScale: 0.35, autoResolution: true }
-      : { resolution: 1, msaa: 4, reflections: true, reflectionScale: 0.5, autoResolution: false };
+      ? { resolution: 0.8, msaa: 2, reflections: true, reflectionScale: 0.35, autoResolution: true }   // starts sharp, settles where the phone holds 60 fps
+      : { resolution: 1, msaa: 4, reflections: true, reflectionScale: 0.5, autoResolution: true };   // a laptop's graphics may need less, too
     this.camera = new THREE.PerspectiveCamera(65, 1, 0.5, 80000);
 
     const sky = this.sky = new SkySystem(renderer);
@@ -88,6 +88,7 @@ export class OceanWorld {
     this.uwComp = 1;
     this.look = { underwater: 0.55, exposure: 1 };
     this.extraCount = 0;
+    this.shadowFocus = null;   // { center, radius, bias }: where the sharp floater shadows go (the raft)
 
     this.reflection = new PlanarReflection(REFLECT_LAYER);
     surface.uniforms.uReflMatrix.value = this.reflection.textureMatrix;
@@ -170,7 +171,7 @@ export class OceanWorld {
     camera.updateMatrixWorld();
     if (query.resultCount > 0) this.camWater = query.result[0];
 
-    this.floatShadow.update(renderer, floaters.scene, floaters.bodies, this.sky.sunDir);
+    this.floatShadow.update(renderer, floaters.scene, floaters.bodies, this.sky.sunDir, this.shadowFocus);
     for (let i = 0; i < 8; i++) {   // water entries -> ripple rings
       const e = floaters.impacts[i], age = e ? floaters.time - e.t : 1e9;
       su.uImpact.value[i].set(e?.x ?? 0, e?.z ?? 0, age, age < 30 ? e.amp : 0);
@@ -225,7 +226,12 @@ export class OceanWorld {
     a.n = a.missed = 0;
     if (miss > 0.04) {
       a.clean = 0;
-      if (r > 0.5) this.setResolution(r - 0.05);
+      // a level that could not hold is never tried again: no cycling between two sizes
+      if (r > 0.5) {   // far from holding: bigger steps, so a slow machine gets there in seconds
+        const to = Math.max(0.5, r - (miss > 0.6 ? 0.15 : miss > 0.25 ? 0.1 : 0.05));
+        a.top = Math.min(a.top, to);
+        this.setResolution(to);
+      }
       else if (miss > 0.25) a.cap30 = true;
     } else if (miss <= 0.01 && ++a.clean >= 3 && r < a.top) {
       a.clean = 0;

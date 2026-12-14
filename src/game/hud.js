@@ -21,16 +21,14 @@ export class Hud {
     else if (prop === 'href') el.setAttribute('href', value);
     else if (prop === 'transform') el.style.transform = value;
     else if (prop === 'opacity') el.style.opacity = value;
+    else if (prop.startsWith('--')) el.style.setProperty(prop, value);
   }
 
   stats(s, inWater) {
-    const bar = (id, v) => this.set(id, 'width', `${Math.round(v)}%`);
-    bar('barHealth', s.health); bar('barFood', s.food); bar('barWater', s.water); bar('barAir', s.air);
+    // each vital is a ring round its icon (--v: how full, in percent)
+    const ring = (id, v, low) => { this.set(id, '--v', String(Math.round(v))); this.set(id, 'class', v < low ? 'gauge low' : 'gauge'); };
+    ring('rowHealth', s.health, 30); ring('rowFood', s.food, 20); ring('rowWater', s.water, 20); ring('rowAir', s.air, 30);
     this.set('rowAir', 'hidden', !inWater && s.air >= 100);
-    this.set('rowHealth', 'class', s.health < 30 ? 'row low' : 'row');
-    this.set('rowFood', 'class', s.food < 20 ? 'row low' : 'row');
-    this.set('rowWater', 'class', s.water < 20 ? 'row low' : 'row');
-    this.set('rowAir', 'class', s.air < 30 ? 'row low' : 'row');
     this.set('invWood', 'text', String(s.inv.wood));
     this.set('invPlastic', 'text', String(s.inv.plastic));
     this.set('invFood', 'text', String(s.inv.food));
@@ -42,7 +40,7 @@ export class Hud {
     this.set('actIcon', 'href', `#i-${actionIcon}`);
     this.set('toolIcon', 'href', tool === 'hook' ? '#i-spear' : '#i-hook');
     this.set('toolLabel', 'text', tool === 'hook' ? 'Lanza' : 'Gancho');
-    this.set('btnBuild', 'class', building ? 'btn small on' : 'btn small');
+    this.set('btnBuild', 'class', building ? 'btn on' : 'btn');
     this.set('btnJump', 'hidden', inWater);
     this.set('btnBuild', 'hidden', inWater);
     this.set('btnTool', 'hidden', building);
@@ -53,8 +51,7 @@ export class Hud {
       const on = el.dataset.tap === `pick:${pick}`;
       if (el.classList.contains('on') !== on) el.classList.toggle('on', on);
     }
-    this.set('charge', 'hidden', charge <= 0);
-    this.set('chargeFill', 'width', `${Math.round(charge * 100)}%`);
+    this.set('btnAction', '--charge', String(Math.round(charge * 100)));   // the ring round the big button
   }
 
   objective(html) {

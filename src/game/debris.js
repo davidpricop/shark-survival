@@ -2,11 +2,13 @@ import * as THREE from 'three';
 import { REFLECT_LAYER } from '../ocean/OceanWorld.js';
 import { assets } from './assets.js';
 import { worldMaterials, boardGeometry } from './materials.js';
+import { TILE } from './raft.js';
 
 // Flotsam drifting past the raft as Ultra-Water floaters: loose boards and photoscanned
 // props (Poly Haven, CC0) at their real size. The raft rides a current and the debris
 // doesn't, so it streams past; new pieces appear ahead along the drift and the ones left
-// far behind are dropped. Meshes and materials are shared between pieces.
+// far behind are dropped. Pieces are solid to the raft: they bump into its edge, pile up
+// against the side the current pushes and slide round it. Meshes and materials are shared.
 const COUNT = 12, AHEAD = [42, 62], SIDE = 20, DROP = 80;
 const chance = (p, a, b) => () => (Math.random() < p ? a : b);
 // density: kg/m3 of the whole piece (air inside the plastic ones); fill: share of the
@@ -20,7 +22,7 @@ const KINDS = [
   { kind: 'plastic_bottle_gallon', w: 0.09, density: 150, fill: 0.7, loot: chance(0.4, { plastic: 1, water: 1 }, { plastic: 1 }) },
   { kind: 'lifebuoy', w: 0.07, density: 120, fill: 0.4, loot: () => ({ plastic: 2 }) },
 ];
-const _rel = new THREE.Vector3(), _dir = new THREE.Vector3();
+const _rel = new THREE.Vector3(), _dir = new THREE.Vector3(), _l = new THREE.Vector3(), _c = new THREE.Vector3(), _n = new THREE.Vector3();
 
 function pickKind() {
   let r = Math.random();
@@ -42,7 +44,7 @@ export class Debris {
     this.items = [];
     this.dir = raft.current.clone().setY(0).normalize();
     this.mats = worldMaterials(world.patchMaterial);
-    this.boards = Array.from({ length: 8 }, (_, b) => boardGeometry(1.4, 0.2, 0.05, b, b % 2 === 1));
+    this.boards = Array.from({ length: 8 }, (_, b) => boardGeometry(1.4, 0.2, 0.05, b, b % 2 === 1, { tint: 0.8 + 0.2 * Math.random() }));
     // each prop once: centred on its middle (the floaters' origin), size from its real bounds
     this.props = {};
     for (const k of KINDS) {
@@ -83,18 +85,64 @@ export class Debris {
     this.items.push({ kind: k.kind, body, loot: k.loot() });
   }
 
-  update() {
+  // a loose board, e.g. what is left of a foundation the shark tore off
+  spawnPlank(pos, vel) {
+    const body = this.world.floaters.addBody(this.describe(KINDS[0]), pos);
+    body.vel.copy(vel);
+    body.angVel.set((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 3);
+    this.items.push({ kind: 'plank', body, loot: { wood: 1 } });
+  }
+
+  // towed: bodies the hook is dragging in (they are no longer in items, but still solid)
+  update(towed = []) {
     const floaters = this.world.floaters;
     for (let i = this.items.length - 1; i >= 0; i--) {
       const it = this.items[i];
       if (!floaters.bodies.includes(it.body)) { this.items.splice(i, 1); continue; }   // evicted
       _rel.subVectors(it.body.pos, this.raft.body.pos).setY(0);
-      if (_rel.length() > DROP && _rel.dot(this.dir) < 0) {
+      const far = _rel.length();
+      if (far > DROP && _rel.dot(this.dir) < 0) {
         floaters.remove(it.body);   // meshes and materials are shared: nothing to dispose
         this.items.splice(i, 1);
-      }
+      } else if (far < this.raft.body.radius + 1) this.collide(it.body);
     }
+    for (const it of towed) this.collide(it.body);
     while (this.items.length < COUNT) this.spawn(false);
+  }
+
+  // keep a floating body out of the raft: pushed out through the nearest open side of the
+  // foundation it overlaps, losing the speed it had into it
+  collide(body) {
+    const raft = this.raft, rb = raft.body;
+    if (Math.abs(body.pos.y - rb.pos.y) > 0.9) return;
+    const r = Math.min(0.42, Math.max(body.desc.size.x, body.desc.size.z) * 0.4), h = TILE / 2;
+    raft.toLocal(body.pos, _l);
+    const [ci, cj] = raft.cellOf(_l.x, _l.z), has = (i, j) => raft.tiles.has(`${i},${j}`);
+    let best = 0, px = 0, pz = 0;
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+      const i = ci + di, j = cj + dj;
+      if (!has(i, j)) continue;
+      raft.cellCenter(i, j, _c);
+      const dx = _l.x - _c.x, dz = _l.z - _c.z;
+      const qx = THREE.MathUtils.clamp(dx, -h, h), qz = THREE.MathUtils.clamp(dz, -h, h);
+      let nx = dx - qx, nz = dz - qz, pen;
+      const d = Math.hypot(nx, nz);
+      if (d > 1e-5) { pen = r - d; nx /= d; nz /= d; }
+      else {   // its centre is over the foundation: out through the nearest side with open water
+        pen = -1;
+        for (const [sx, sz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          if (has(i + sx, j + sz)) continue;
+          const e = h - (sx ? sx * dx : sz * dz) + r;
+          if (pen < 0 || e < pen) { pen = e; nx = sx; nz = sz; }
+        }
+      }
+      if (pen > best) { best = pen; px = nx; pz = nz; }
+    }
+    if (best <= 0) return;
+    _n.set(px, 0, pz).applyQuaternion(rb.quat).setY(0).normalize();
+    body.pos.addScaledVector(_n, Math.min(best, 0.2));
+    const vn = (body.vel.x - rb.vel.x) * _n.x + (body.vel.z - rb.vel.z) * _n.z;
+    if (vn < 0) { body.vel.x -= _n.x * vn * 1.15; body.vel.z -= _n.z * vn * 1.15; }
   }
 
   // nearest piece within reach of a point (horizontal distance), optionally in front of dir
@@ -110,10 +158,12 @@ export class Debris {
     return best;
   }
 
-  // out of the water: no longer a floater, the caller carries or discards the mesh
+  // caught by the hook or grabbed by hand: no longer up for grabs, but still a floating
+  // body until whoever took it lifts it out of the water
+  hookOn(item) { this.take(item); }
   take(item) {
-    this.items.splice(this.items.indexOf(item), 1);
-    this.world.floaters.remove(item.body);
+    const i = this.items.indexOf(item);
+    if (i >= 0) this.items.splice(i, 1);
     return item;
   }
 }

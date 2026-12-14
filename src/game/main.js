@@ -14,11 +14,13 @@ import { Fx } from './fx.js';
 import { Stations, STATIONS } from './stations.js';
 import { loadGame, saveGame, clearGame, loadSettings, saveSettings } from './save.js';
 import { loadAssets } from './assets.js';
+import { SHADOW_ONLY_LAYER } from '../ocean/scene/floaterShadow.js';
 
 const $ = (id) => document.getElementById(id);
 const args = new URLSearchParams(location.search);
 const mobile = args.has('mobile') || (!args.has('desktop') && matchMedia('(pointer: coarse)').matches);
 if (!mobile) { $('helpTouch').hidden = true; $('helpDesk').hidden = false; }
+document.body.classList.toggle('desk', !mobile);
 // same rule as the CSS that shows the "rotate your phone" notice: the game is landscape only
 const portrait = matchMedia('(orientation: portrait) and (pointer: coarse)');
 
@@ -26,13 +28,14 @@ const portrait = matchMedia('(orientation: portrait) and (pointer: coarse)');
 const START = new THREE.Vector3(-1250, 0.2, 520);
 const CURRENT = new THREE.Vector3(0.32, 0, -0.14);
 const PLAYER_KG = 75, SPEAR_REACH = 3.8;
+const SUN = { elevation: +(args.get('sun') ?? 16), azimuth: +(args.get('az') ?? 205) };
 const NAMES = { wood: 'madera', plastic: 'plástico', food: 'comida', water: 'agua' };
 // water query slots: 0 camera (underwater test), 1 player, 2 shark, 3 hook
 
 // first steps, one at a time; afterwards the panel shows the time survived
 const GOALS = [
   { text: 'Mira un tablón cercano y pulsa <b>Coger</b>', done: () => tally.picked > 0 },
-  { text: 'Mantén <b>Lanzar</b>: el arco amarillo marca dónde caerá el gancho', done: () => tally.hooked > 0 },
+  { text: 'Mantén <b>Lanzar</b>: la línea de puntos marca dónde caerá el gancho', done: () => tally.hooked > 0 },
   { text: 'Reúne <b>4 de madera</b> y <b>2 de plástico</b>', done: () => stats.inv.wood >= 4 && stats.inv.plastic >= 2 },
   { text: 'Pulsa <b>Construir</b> y añade una casilla', done: () => raft.size >= 5 },
   { text: 'Construye un <b>destilador</b>: agua potable con el sol', done: () => hasStation('still') },
@@ -43,27 +46,36 @@ const tally = { picked: 0, hooked: 0, repelled: 0 };
 const hasStation = (type) => [...stations.list.values()].some((s) => s.type === type);
 const fmt = (s) => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
 
-let world, raft, player, debris, hook, shark, vm, stats, hud, input, sound, fx, stations;
+let world, raft, player, debris, hook, shark, vm, stats, hud, input, sound, fx, stations, body;
 let tool = 'hook', building = false, pick = 'tile', charge = 0, charging = false, armed = false, autoSpear = false;
 let running = false, paused = false, last = 0, frames = 0, fpsT = 0, odd = false;
-let survived = 0, goal = 0, saveT = 0, wasAttacking = false;
+let survived = 0, goal = 0, saveT = 0, wasAttacking = false, wasLocked = false, freedAt = -1e9;
 const settings = loadSettings(), saved = loadGame();
 const hand = new THREE.Vector3(), fwd = new THREE.Vector3(), tmp = new THREE.Vector3(), _f = new THREE.Vector3();
 const _o = new THREE.Vector3(), _dl = new THREE.Vector3(), _a = new THREE.Vector3(), _q = new THREE.Quaternion();
+const _dk = new THREE.Vector3(), pickups = [];   // pickups: things on their way from the water to your hands
 
 function boot() {
   // a calm sea (about 0.6 m significant height): light short-fetch chop and a faint, slow swell
-  world = new OceanWorld({ mobile, ocean: { windSpeed: 4.5, fetchKm: 30, waveScale: 0.4, swellScale: 0.02, choppiness: 0.75 } });
+  // and a low evening sun ahead: long shadows, relief on every board, a glitter path on the water
+  world = new OceanWorld({
+    mobile, ocean: { windSpeed: 4.5, fetchKm: 30, waveScale: 0.4, swellScale: 0.02, choppiness: 0.75 },
+    sun: { elevation: SUN.elevation, azimuth: SUN.azimuth },
+  });
+  world.shadowFocus = { center: new THREE.Vector3(), radius: 5, bias: 0.05 };
+  if (args.has('res')) { world.quality.autoResolution = false; world.setResolution(+args.get('res')); }   // ?res=2: fixed render scale, to inspect the look
   raft = new Raft(world, saved ? new THREE.Vector3(saved.raft.x, 0.2, saved.raft.z) : START, CURRENT, saved?.raft.tiles);
   sound = new Sound();
   sound.enabled = settings.sound;
-  fx = new Fx(world.scene);
+  fx = new Fx(world);
   stations = new Stations(world, raft);
   for (const s of saved?.stations ?? []) if (raft.tiles.has(`${s.i},${s.j}`)) stations.add(s.type, s.i, s.j, s.t, s.stored);
   player = new Player(raft, world.camera);
   player.sens = settings.sens;
+  body = shadowBody();
+  world.floaters.scene.add(body);
   debris = new Debris(world, raft);
-  hook = new Hook(world, fx, sound);
+  hook = new Hook(world, fx, sound, deckAt);
   shark = new Shark(world, raft);
   vm = new ViewModel();
   vm.setEnvironment(world.scene.environment);
@@ -79,6 +91,7 @@ function boot() {
   player.onFall = () => { hud.toast('¡Al agua! Nada hasta el borde y pulsa Subir'); fx.splash(player.pos, 1); sound.splash(1); };
   // for debugging from the console; step(dt) advances one frame by hand
   window.game = { world, raft, player, debris, hook, shark, stats, input, hud, stations, sound, step: (dt) => tick(dt) };
+  $('loadBar').hidden = true;
   $('play').disabled = false;
   $('play').textContent = saved ? 'Continuar' : 'Jugar';
   $('fresh').hidden = !saved;
@@ -89,6 +102,7 @@ function boot() {
 
 $('play').onclick = () => {
   $('start').hidden = true;
+  document.body.classList.add('playing');
   running = true;
   input.enabled = true;
   sound.start();
@@ -104,7 +118,7 @@ $('play').onclick = () => {
 $('fresh').onclick = () => { clearGame(); location.reload(); };
 $('again').onclick = () => { clearGame(); location.reload(); };
 $('pauseBtn').onclick = () => setPaused(true);
-$('resume').onclick = () => setPaused(false);
+$('resume').onclick = () => { setPaused(false); lockMouse(); };
 $('soundBtn').onclick = () => {
   settings.sound = !settings.sound;
   sound.setEnabled(settings.sound);
@@ -119,7 +133,20 @@ $('restart').onclick = () => {
   $('restart').textContent = '¿Seguro? Pulsa otra vez';
   setTimeout(() => { $('restart').textContent = 'Empezar de cero'; }, 3000);
 };
-addEventListener('keydown', (e) => { if (e.code === 'Escape' && running) setPaused(!paused); });
+addEventListener('keydown', (e) => {
+  // (some browsers also send the Esc that freed the mouse: that one has already paused the game)
+  if (e.code === 'Escape' && running && performance.now() - freedAt > 400) { setPaused(!paused); if (!paused) lockMouse(); }
+});
+// mouse and keyboard: Esc (or anything else that frees the mouse) pauses, so the game never
+// carries on with a pointer that no longer steers
+document.addEventListener('pointerlockchange', () => {
+  if (!mobile && running && !paused && !document.pointerLockElement && wasLocked) { freedAt = performance.now(); setPaused(true); }
+  wasLocked = !!document.pointerLockElement;
+});
+function lockMouse() {
+  if (mobile) return;
+  try { $('touch').requestPointerLock?.()?.catch?.(() => {}); } catch { /* the browser wants a click first */ }
+}
 addEventListener('pagehide', persist);
 document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
 
@@ -160,11 +187,16 @@ function tick(dt) {
   const inp = input.read();
   world.preUpdate(dt);
   raft.sync();
+  world.shadowFocus.center.copy(raft.body.pos);   // sharp shadows on and around the raft
+  world.shadowFocus.radius = Math.ceil(raft.body.radius + 2.5);
   player.update(dt, inp, world.waterAt(1));
   if (player.mode === 'raft') {   // your weight leans the raft a little (more when you land a jump)
     raft.toWorld(_a.set(player.local.x, THICK / 2, player.local.z), _a);
     raft.applyForce(_a, _f.set(0, -PLAYER_KG * 9.81 * (player.landed ? 6 : 1), 0), dt);
   }
+  body.visible = player.mode === 'raft';
+  body.position.set(player.pos.x, player.pos.y - 1.6, player.pos.z);
+  body.rotation.y = player.yaw;
   world.camera.updateMatrixWorld();
   player.forward(fwd);
   hand.set(0.3, -0.3, -0.5);
@@ -174,7 +206,7 @@ function tick(dt) {
   else hook.preview(null);
 
   const reeling = running && tool === 'hook' && hook.out && inp.held.has('action') && !building;
-  const delivered = hook.update(dt, { water: world.waterAt(3), reeling, hand, player: player.pos, debris });
+  const delivered = hook.update(dt, { water: world.waterAt(3), waterNear: world.waterAt(1), reeling, hand, player: player.pos, debris });
   if (delivered) {   // the hook is back in hand (empty or not)
     tally.hooked++;
     if (delivered.length) collect(delivered);
@@ -182,15 +214,16 @@ function tick(dt) {
 
   if (running) {
     survived += dt;
-    debris.update();
+    debris.update(hook.carried);
     shark.update(dt, { water: world.waterAt(2), player, biteRaft, bitePlayer });
     stats.update(dt, player.headUnder);
     goals();
-    if (stats.dead) { running = false; input.enabled = false; clearGame(); hud.over(stats.cause, fmt(survived)); }
+    if (stats.dead) { running = false; input.enabled = false; clearGame(); hud.over(stats.cause, fmt(survived)); try { document.exitPointerLock?.(); } catch { /* ignore */ } }
     if ((saveT += dt) > 10) { saveT = 0; persist(); }
     if (shark.attacking && !wasAttacking) hud.toast(player.inWater ? '¡El tiburón va a por ti!' : '¡Viene el tiburón!');
     wasAttacking = shark.attacking;
   }
+  liftPickups(dt);
   fx.update(dt);
   sound.update(dt, player.mode === 'raft');
   sound.setUnderwater(world.submerged);
@@ -201,7 +234,7 @@ function tick(dt) {
   hud.update(dt);
   vm.update(dt, {
     moving: Math.hypot(inp.move.x, inp.move.y) > 0.1, charge, hookOut: hook.out,
-    sunDir: world.sky.sunDir, worldCamera: world.camera, underwater: world.submerged,
+    sunDir: world.sky.sunDir, sunColor: world.sky.sunColor, worldCamera: world.camera, underwater: world.submerged, look: inp.look,
   });
   world.render(dt, [world.camera.position, player.pos, shark.pos, hook.out ? hook.pos : player.pos]);
   vm.render(world.renderer);
@@ -274,7 +307,17 @@ function buildAction(inp) {
     if (!slot) { raft.showGhost(null); return { action: 'Colocar', icon: 'tile', hint: 'Mira al agua junto al borde' }; }
     const ok = stats.has(COST);
     raft.showGhost(slot[0], slot[1], ok);
-    if (ok && tap) { stats.spend(COST); raft.place(slot[0], slot[1]); sound.build(); hud.toast('Casilla añadida'); }
+    if (ok && tap) {
+      stats.spend(COST);
+      raft.place(slot[0], slot[1]);
+      // it drops into the water: a splash round it and the whole raft dips
+      raft.toWorld(raft.cellCenter(slot[0], slot[1], _a), _a);
+      fx.splash(_a.setY(world.waterAt(1)), 0.9);
+      raft.applyForce(_a, _f.set(0, -5000, 0), 0.05);
+      sound.build();
+      sound.splash(0.5);
+      hud.toast('Casilla añadida');
+    }
     return { action: 'Colocar', icon: 'tile', hint: ok ? 'Casilla nueva aquí' : 'Necesitas 2 de madera y 1 de plástico' };
   }
   const cell = lookCell();
@@ -341,7 +384,12 @@ function collect(items, discard = true) {
   const got = {};
   for (const it of items) {
     for (const k in it.loot) got[k] = (got[k] ?? 0) + it.loot[k];
-    if (discard && it.body) it.body.object.removeFromParent();   // shared meshes: nothing to dispose
+    if (discard && it.body) {   // out of the water and up to your hands
+      world.floaters.remove(it.body);
+      world.scene.add(it.body.object);
+      pickups.push({ o: it.body.object, from: it.body.pos.clone(), t: 0 });
+      fx.splash(it.body.pos, 0.25);
+    }
   }
   stats.add(got);
   sound.pickup();
@@ -349,15 +397,68 @@ function collect(items, discard = true) {
 }
 
 function biteRaft(tile, amount, chomp) {
+  raft.toWorld(raft.cellCenter(tile.i, tile.j, _a).setY(0.1), _a);
   if (chomp) {
-    raft.toWorld(raft.cellCenter(tile.i, tile.j, _a).setY(0.1), _a);
     fx.chips(_a);
+    fx.splash(_dk.copy(shark.head).setY(world.waterAt(2)), 0.5);
     sound.bite();
     raft.applyForce(_a, _f.set(0, -4000, 0), 0.05);
   }
   const broke = raft.damage(tile, amount);
-  if (broke) { hud.toast('¡El tiburón ha arrancado una casilla!'); sound.crack(); }
+  if (broke) {   // what is left of it floats away as loose boards
+    for (let k = 0; k < 2; k++) {
+      debris.spawnPlank(_dk.set(_a.x + (Math.random() - 0.5) * 0.8, _a.y + 0.1, _a.z + (Math.random() - 0.5) * 0.8), _f.set((Math.random() - 0.5) * 2, 1.2, (Math.random() - 0.5) * 2));
+    }
+    fx.chips(_a);
+    fx.splash(_a, 1.2);
+    hud.toast('¡El tiburón ha arrancado una casilla!');
+    sound.crack();
+  }
   return broke;
+}
+
+// You have a shadow: a rough body that only the shadow pass draws (nothing of it is ever
+// seen directly), standing where the player stands.
+function shadowBody() {
+  const g = new THREE.Group(), m = new THREE.MeshBasicMaterial();
+  const part = (geo, x, y, rz = 0) => {
+    const o = new THREE.Mesh(geo, m);
+    o.position.set(x, y, 0);
+    o.rotation.z = rz;
+    o.layers.set(SHADOW_ONLY_LAYER);
+    g.add(o);
+  };
+  part(new THREE.SphereGeometry(0.105, 10, 8), 0, 1.63);
+  part(new THREE.CapsuleGeometry(0.15, 0.36, 4, 10), 0, 1.2);
+  part(new THREE.CapsuleGeometry(0.13, 0.12, 4, 10), 0, 0.92);
+  for (const s of [-1, 1]) {
+    part(new THREE.CapsuleGeometry(0.075, 0.68, 4, 8), s * 0.1, 0.42);
+    part(new THREE.CapsuleGeometry(0.05, 0.5, 4, 8), s * 0.25, 1.14, s * 0.12);
+  }
+  return g;
+}
+
+// height of the deck under a world point, or far below when it is over open water
+function deckAt(p) {
+  raft.toLocal(p, _dk);
+  if (!raft.tileAt(_dk.x, _dk.z)) return -1e9;
+  return raft.toWorld(_dk.setY(THICK / 2), _dk).y;
+}
+
+// collected pieces fly from where they floated up to the player, shrinking into the hands
+function liftPickups(dt) {
+  for (let i = pickups.length - 1; i >= 0; i--) {
+    const k = pickups[i];
+    k.t += dt / 0.34;
+    if (k.t >= 1) { k.o.removeFromParent(); pickups.splice(i, 1); continue; }
+    const e = k.t * k.t * (3 - 2 * k.t);
+    _dk.copy(world.camera.position).addScaledVector(fwd, 0.3);
+    _dk.y -= 0.5;
+    k.o.position.lerpVectors(k.from, _dk, e);
+    k.o.position.y += Math.sin(Math.PI * e) * 0.35;
+    k.o.scale.setScalar(1 - 0.7 * e * e);
+    k.o.rotation.y += dt * 4;
+  }
 }
 
 function bitePlayer(amount) {
@@ -400,7 +501,7 @@ function markers() {
 setTimeout(async () => {
   let failed = false;
   try {
-    await loadAssets((f) => { if (!failed) $('play').textContent = `Cargando… ${Math.round(f * 100)} %`; });
+    await loadAssets((f) => { if (!failed) { $('play').textContent = `Cargando… ${Math.round(f * 100)} %`; $('loadFill').style.width = `${Math.round(f * 85)}%`; } });
     $('play').textContent = 'Preparando el océano…';
     await new Promise((r) => setTimeout(r, 30));   // let the text paint
     boot();
