@@ -1,3 +1,5 @@
 node_modules/
 dist/
 .claude/
+# raw downloads; scripts/fetch-polyhaven.ps1 gets them again, build-assets.ps1 makes public/
+assets-src/

@@ -1,23 +1,10 @@
 import * as THREE from 'three';
+import { viewMaterials, grappleGeometry, logGeometry, ropeGeometry, Helix, knifeObject } from './materials.js';
 
-// What the player holds (hook or spear). Drawn last, straight to the screen, with its own
-// camera and lights, so it never clips into the deck or the waves.
+// What the player holds (hook or spear), made of the same photoscanned surfaces as the
+// world. Drawn last, straight to the screen, with its own camera and lights, so it never
+// clips into the deck or the waves. No arms until there are realistic ones.
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion();
-
-// a right hand and forearm, hand at the origin, the arm running down, right and back
-function makeArm(skin, sleeve) {
-  const g = new THREE.Group(), d = new THREE.Vector3(0.45, -0.55, 0.7).normalize();
-  const align = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
-  const hand = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 10).scale(1, 0.8, 1.15), skin);
-  const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.038, 0.3, 4, 10), skin);
-  fore.quaternion.copy(align);
-  fore.position.copy(d).multiplyScalar(0.21);
-  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.24, 12), sleeve);
-  cuff.quaternion.copy(align);
-  cuff.position.copy(d).multiplyScalar(0.47);
-  g.add(hand, fore, cuff);
-  return g;
-}
 
 export class ViewModel {
   constructor() {
@@ -26,49 +13,49 @@ export class ViewModel {
     this.hemi = new THREE.HemisphereLight(0xcfe6ff, 0x2a4a5a, 1.4);
     this.sun = new THREE.DirectionalLight(0xfff2dd, 2.2);
     this.scene.add(this.hemi, this.sun);
-    const wood = new THREE.MeshStandardMaterial({ color: 0x7a5634, roughness: 0.8 });
-    const metal = new THREE.MeshStandardMaterial({ color: 0xb9c1c7, roughness: 0.45, metalness: 0.3 });
-    const rope = new THREE.MeshStandardMaterial({ color: 0xc2ab7e, roughness: 0.95 });
+    const m = viewMaterials();
 
-    // hook: a coil of rope in the hand and the three-pronged hook on it
+    // hook: a coil of rope and the grappling hook hanging from it
     this.hook = new THREE.Group();
-    this.hook.add(new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.028, 8, 18).rotateY(Math.PI / 2), rope));
-    this.hookHead = new THREE.Group();
-    this.hookHead.add(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.2, 6).translate(0, 0.1, 0), metal));
-    for (let k = 0; k < 3; k++) {
-      const a = (k * 2 * Math.PI) / 3, p = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.1, 5).translate(0, 0.05, 0), metal);
-      p.rotation.set(Math.cos(a) * 0.9, 0, Math.sin(a) * 0.9);
-      this.hookHead.add(p);
-    }
-    this.hookHead.position.set(-0.02, 0.05, -0.06);
-    this.hookHead.rotation.set(-0.9, 0, 0.35);
-    this.hookHead.scale.setScalar(0.75);
+    const coil = new THREE.Mesh(ropeGeometry(new Helix(0.07, 3.2, 0.045), 0.0105, 96, 0.03), m.rope);
+    coil.rotation.set(0.25, 0.2, Math.PI / 2);   // loops seen edge-on, like a coil held in the hand
+    this.hook.add(coil);
+    this.hookHead = new THREE.Mesh(grappleGeometry(), m.metal);
+    this.hookHead.position.set(-0.02, 0.0, -0.08);
+    this.hookHead.rotation.set(-1.05, 0.3, 0.45);
+    this.hookHead.scale.setScalar(0.8);
     this.hook.add(this.hookHead);
     this.hook.position.set(0.3, -0.3, -0.55);
     this.hookBase = this.hook.position.clone();
 
-    // spear: a long shaft with a lashed metal point, pointing ahead
+    // spear: a straight branch, the fishing knife wedged into its split end and lashed on
     this.spear = new THREE.Group();
-    this.spear.add(new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 1.5, 8).rotateX(-Math.PI / 2), wood));
-    this.spear.add(new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.22, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.86), metal));
-    this.spear.position.set(0.26, -0.3, -0.2);
-    this.spear.rotation.set(0.08, 0.06, 0);
+    const SHAFT = 1.3;
+    this.spear.add(new THREE.Mesh(logGeometry(SHAFT, 0.022, 3, 10).rotateX(-Math.PI / 2), m.bark));
+    const knife = knifeObject(2.2);
+    const hl = knife.userData.handleLength;
+    knife.position.set(0, 0, -SHAFT / 2 - hl * 0.5 + 0.06);
+    this.spear.add(knife);
+    const lash = new THREE.Mesh(ropeGeometry(new Helix(0.027, 7, 0.075), 0.005, 140, 0.012), m.rope);
+    lash.rotation.x = Math.PI / 2;
+    lash.position.z = -SHAFT / 2 + 0.02;
+    this.spear.add(lash);
+    // held across the body so the blade is seen from the side, tip just below the crosshair
+    this.spear.position.set(0.3, -0.3, -0.35);
+    this.spear.rotation.set(0.18, 0.35, 0);
     this.spearBase = this.spear.position.clone();
-
-    const skin = new THREE.MeshStandardMaterial({ color: 0xc89272, roughness: 0.75 });
-    const sleeve = new THREE.MeshStandardMaterial({ color: 0x3c5868, roughness: 0.9 });
-    const hookArm = makeArm(skin, sleeve);
-    hookArm.position.set(0.02, -0.03, 0.03);
-    this.hook.add(hookArm);
-    const spearArm = makeArm(skin, sleeve);
-    spearArm.position.set(0, -0.035, 0.18);
-    this.spear.add(spearArm);
     this.scene.add(this.hook, this.spear);
     this.tool = 'hook';
     this.set('hook');
     this.bob = 0;
     this.stab = 0;
     addEventListener('resize', () => { this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); });
+  }
+
+  // reflections from the world's sky, toned down: this scene has its own lights
+  setEnvironment(env) {
+    this.scene.environment = env;
+    this.scene.environmentIntensity = 0.35;
   }
 
   set(tool) {

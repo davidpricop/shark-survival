@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { THICK, TILE } from './raft.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { REFLECT_LAYER } from '../ocean/OceanWorld.js';
+import { assets } from './assets.js';
+import { worldMaterials, boardGeometry, logGeometry } from './materials.js';
 
 // Things built on a foundation that keep working on their own: the solar still turns sea
 // water into drinking water in the sun, the fishing line catches fish (it has to hang
@@ -20,11 +23,12 @@ export class Stations {
     this.group.matrixAutoUpdate = false;
     world.scene.add(this.group);
     this.list = new Map();   // 'i,j' -> { type, i, j, t, stored, mesh, ready }
-    const lit = (o) => { const m = new THREE.MeshStandardMaterial(o); world.patchMaterial(m); return m; };
+    const w = worldMaterials(world.patchMaterial);
     this.mat = {
-      wood: lit({ color: 0x8a6440, roughness: 0.85 }),
-      dark: lit({ color: 0x2e2620, roughness: 0.9 }),
-      glass: lit({ color: 0xcfe9f2, roughness: 0.08, metalness: 0.1 }),
+      planks: w.planks,
+      bark: w.bark,
+      rope: w.rope,
+      sheet: w.sheet,
       line: new THREE.LineBasicMaterial({ color: new THREE.Color(0xdddddd).multiplyScalar(2) }),
       water: new THREE.MeshBasicMaterial({ color: new THREE.Color(0x4cc3ff).multiplyScalar(5) }),
       fish: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffa24c).multiplyScalar(5) }),
@@ -53,11 +57,17 @@ export class Stations {
     return s;
   }
 
+  // a plastic sheet tented over a board frame; the condensate runs into a gallon bottle
   stillMesh() {
     const g = new THREE.Group(), m = this.mat;
-    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.1, 0.8).translate(0, 0.05, 0), m.wood));
-    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.1, 14).translate(0, 0.15, 0), m.dark));
-    g.add(new THREE.Mesh(new THREE.ConeGeometry(0.52, 0.42, 4).rotateY(Math.PI / 4).translate(0, 0.31, 0), m.glass));
+    const frame = [0, 1, 2, 3].map((k) => boardGeometry(0.86, 0.09, 0.05, k + 2, k % 2 === 1)
+      .rotateY((k * Math.PI) / 2).translate(Math.sin((k * Math.PI) / 2) * 0.39, 0.025, Math.cos((k * Math.PI) / 2) * 0.39));
+    g.add(new THREE.Mesh(mergeGeometries(frame), m.planks));
+    g.add(new THREE.Mesh(new THREE.ConeGeometry(0.56, 0.36, 4, 1, true).rotateY(Math.PI / 4).translate(0, 0.23, 0), m.sheet));
+    const bottle = assets.models.plastic_bottle_gallon.clone(true);
+    bottle.position.set(0.5, 0, 0.12);
+    bottle.rotation.y = -0.6;
+    g.add(bottle);
     const ready = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10).scale(1, 1.35, 1), m.water);
     ready.position.y = 0.85;
     g.add(ready);
@@ -67,8 +77,8 @@ export class Stations {
 
   rodMesh() {
     const g = new THREE.Group(), m = this.mat;
-    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.7, 8).translate(0, 0.35, 0), m.wood));
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.03, 2.2, 6).translate(0, 1.1, 0), m.dark);
+    g.add(new THREE.Mesh(logGeometry(0.7, 0.065, 5, 10).translate(0, 0.35, 0), m.bark));
+    const rod = new THREE.Mesh(logGeometry(2.2, 0.024, 9, 8).translate(0, 1.1, 0), m.bark);
     rod.position.y = 0.55;
     rod.rotation.x = 0.95;   // leaning out over the water (+z is outwards)
     g.add(rod);

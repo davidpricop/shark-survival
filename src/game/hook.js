@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { worldMaterials, grappleGeometry } from './materials.js';
 
 // The hook on its rope. While charging, a dotted arc and a ring show exactly where it will
 // land and the pieces the reel-in path will snag get a marker, so throwing is never a
@@ -22,17 +23,7 @@ function segDist(p, a, b) {
 }
 
 function hookMesh(patch) {
-  const metal = new THREE.MeshStandardMaterial({ color: 0x8b9096, roughness: 0.4, metalness: 0.6 });
-  patch(metal);
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.34, 6).translate(0, 0.17, 0), metal));
-  for (let k = 0; k < 3; k++) {
-    const a = (k * 2 * Math.PI) / 3, prong = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.16, 5).translate(0, 0.08, 0), metal);
-    prong.position.y = 0.02;
-    prong.rotation.set(Math.cos(a) * 0.9, 0, Math.sin(a) * 0.9);
-    g.add(prong);
-  }
-  return g;
+  return new THREE.Mesh(grappleGeometry(), worldMaterials(patch).metal);
 }
 
 const unlit = (extra) => new THREE.MeshBasicMaterial({ color: HUD_YELLOW, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, ...extra });

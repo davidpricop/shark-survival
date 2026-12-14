@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { REFLECT_LAYER } from '../ocean/OceanWorld.js';
+import { worldMaterials, boardGeometry, logGeometry, NAIL_SPAN } from './materials.js';
 
-// The raft: a grid of 1.5 m foundations (two logs, five lashed planks) that floats as one
-// rigid body on the ocean (Ultra-Water floaters, four buoyancy cells per tile). The body
-// origin stays at the tiles' centroid, so building or losing tiles rebuilds the body and
-// shifts the local frame: onShift(shift) and onRebuild() tell whoever depends on it.
-// Tiles below half strength show it: two planks gone and the rest darkened.
+// The raft: a grid of 1.5 m foundations (seven boards nailed across two bark logs, all
+// photoscanned surfaces) that floats as one rigid body on the ocean (Ultra-Water floaters,
+// four buoyancy cells per tile). The body origin stays at the tiles' centroid, so building
+// or losing tiles rebuilds the body and shifts the local frame: onShift(shift) and
+// onRebuild() tell whoever depends on it. Tiles below half strength show it: two boards
+// gone, one sagging, the rest darker.
 export const TILE = 1.5;
 export const THICK = 0.3;
 export const TILE_HP = 100;
@@ -21,66 +23,29 @@ const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _up = new THREE.Vecto
 const _r = new THREE.Vector3(), _t = new THREE.Vector3(), _m3 = new THREE.Matrix3(), _m3t = new THREE.Matrix3();
 const Y = new THREE.Vector3(0, 1, 0);
 
-function paint(geo, k) {
-  const n = geo.attributes.position.count, a = new Float32Array(n * 3);
-  for (let i = 0; i < n * 3; i++) a[i] = k;
-  geo.setAttribute('color', new THREE.BufferAttribute(a, 3));
-  return geo;
-}
+const BOARDS = 7, BOARD_T = 0.06, GAP = 0.014, LOG_R = 0.11, VARIANTS = 4;
+const variantOf = (i, j) => (((i * 73856093) ^ (j * 19349663)) >>> 0) % VARIANTS;
 
-// weathered planks: grain lines, a few knots and speckle, drawn once on a canvas
-function woodTexture() {
-  const c = document.createElement('canvas');
-  c.width = 512; c.height = 128;
-  const g = c.getContext('2d');
-  g.fillStyle = '#b48a5c';
-  g.fillRect(0, 0, 512, 128);
-  for (let k = 0; k < 80; k++) {
-    const y0 = Math.random() * 128, amp = 1.5 + Math.random() * 4, f = 0.008 + Math.random() * 0.02, ph = Math.random() * 6;
-    g.strokeStyle = `rgba(${55 + Math.random() * 30},${32 + Math.random() * 18},14,${0.07 + Math.random() * 0.2})`;
-    g.lineWidth = 0.6 + Math.random() * 1.8;
-    g.beginPath();
-    for (let x = 0; x <= 512; x += 8) { const y = y0 + Math.sin(x * f + ph) * amp; if (x === 0) g.moveTo(x, y); else g.lineTo(x, y); }
-    g.stroke();
-  }
-  for (let k = 0; k < 4; k++) {
-    const x = Math.random() * 512, y = 10 + Math.random() * 108, r = 4 + Math.random() * 6;
-    const grd = g.createRadialGradient(x, y, 0, x, y, r * 1.8);
-    grd.addColorStop(0, 'rgba(55,30,12,0.75)');
-    grd.addColorStop(1, 'rgba(55,30,12,0)');
-    g.fillStyle = grd;
-    g.beginPath();
-    g.ellipse(x, y, r * 1.8, r, 0, 0, Math.PI * 2);
-    g.fill();
-  }
-  const img = g.getImageData(0, 0, 512, 128);
-  for (let i = 0; i < img.data.length; i += 4) { const n = (Math.random() - 0.5) * 20; img.data[i] += n; img.data[i + 1] += n; img.data[i + 2] += n; }
-  g.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 4;
-  return t;
-}
-
-function tileGeometry(broken) {
-  let s = 9;
+// one foundation: boards along x on top (each a different plank of the photo), two logs
+// along z underneath where the photo's nail rows fall; variants keep the deck from repeating
+function tileParts(variant, broken) {
+  let s = 9 + variant * 7919;
   const rand = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
-  const parts = [];
-  for (const z of [-0.45, 0.45]) {   // two logs underneath
-    parts.push(paint(new THREE.CylinderGeometry(0.11, 0.11, TILE * 0.98, 9).rotateZ(Math.PI / 2).translate(0, -THICK / 2 + 0.11, z), 0.55));
+  const bands = [0, 1, 2, 3, 4, 5, 6, 7];
+  for (let k = bands.length - 1; k > 0; k--) { const r = Math.floor(rand() * (k + 1)); [bands[k], bands[r]] = [bands[r], bands[k]]; }
+  const w = TILE / BOARDS, boards = [], logs = [];
+  for (let k = 0; k < BOARDS; k++) {
+    if (broken && (k === 2 || k === 4)) continue;
+    const g = boardGeometry(TILE * 0.985, w - GAP, BOARD_T, bands[k], rand() < 0.5)
+      .translate(0, THICK / 2 - BOARD_T / 2 + (rand() - 0.5) * 0.006, (k + 0.5) * w - TILE / 2);
+    if (broken && k === 3) g.rotateX(0.07).translate(0, -0.025, 0);
+    boards.push(g);
   }
-  const N = 5, w = TILE / N, dim = broken ? 0.62 : 1;
-  for (let k = 0; k < N; k++) {      // planks across the top
-    if (broken && (k === 1 || k === 3)) continue;
-    const g = new THREE.BoxGeometry(TILE * 0.98, 0.07, w - 0.025).translate(0, THICK / 2 - 0.035, (k + 0.5) * w - TILE / 2);
-    if (broken && k === 2) g.rotateX(0.08).translate(0, -0.03, 0);
-    parts.push(paint(g, (0.78 + 0.3 * rand()) * dim));
+  for (const [n, x] of [-1, 1].entries()) {
+    logs.push(logGeometry(TILE * 0.995, LOG_R * (0.94 + 0.12 * rand()), variant * 2 + n).rotateX(Math.PI / 2)
+      .translate(x * NAIL_SPAN / 2, THICK / 2 - BOARD_T - LOG_R + 0.012, 0));
   }
-  for (const x of [-0.6, 0.6]) {     // rope lashings over the planks
-    parts.push(paint(new THREE.BoxGeometry(0.05, 0.085, TILE * 0.97).translate(x, THICK / 2 - 0.03, 0), 0.85 * dim));
-  }
-  return mergeGeometries(parts);
+  return { boards: mergeGeometries(boards), logs: mergeGeometries(logs) };
 }
 
 export class Raft {
@@ -89,9 +54,11 @@ export class Raft {
     this.tiles = new Map();
     this.center = new THREE.Vector2();
     this.current = current.clone();
-    this.material = new THREE.MeshStandardMaterial({ map: woodTexture(), vertexColors: true, roughness: 0.88, metalness: 0 });
-    world.patchMaterial(this.material);
-    this.geo = { ok: tileGeometry(false), broken: tileGeometry(true) };
+    this.mats = worldMaterials(world.patchMaterial);
+    this.geo = {
+      ok: Array.from({ length: VARIANTS }, (_, v) => tileParts(v, false)),
+      broken: Array.from({ length: VARIANTS }, (_, v) => tileParts(v, true)),
+    };
     this.body = null;
     this.onShift = null;
     this.onRebuild = null;
@@ -100,7 +67,8 @@ export class Raft {
     for (const t of start) this.tiles.set(key(t.i, t.j), { i: t.i, j: t.j, hp: t.hp, broken: t.hp < TILE_HP / 2 });
     this.rebuild(startPos);
 
-    this.ghost = new THREE.Mesh(this.geo.ok, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false }));
+    const g0 = this.geo.ok[0];
+    this.ghost = new THREE.Mesh(mergeGeometries([g0.boards, g0.logs]), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false }));
     this.ghost.matrixAutoUpdate = false;
     this.ghost.visible = false;
     world.scene.add(this.ghost);
@@ -111,9 +79,18 @@ export class Raft {
     const cx = tiles.reduce((a, t) => a + t.i, 0) / tiles.length, cz = tiles.reduce((a, t) => a + t.j, 0) / tiles.length;
     const shift = new THREE.Vector3((cx - this.center.x) * TILE, 0, (cz - this.center.y) * TILE);
     this.center.set(cx, cz);
-    const geo = mergeGeometries(tiles.map((t) => (t.broken ? this.geo.broken : this.geo.ok).clone().translate((t.i - cx) * TILE, 0, (t.j - cz) * TILE)));
+    // one mesh, three groups: sound boards, worn boards, logs
+    const lists = [[], [], []];
+    for (const t of tiles) {
+      const v = this.geo[t.broken ? 'broken' : 'ok'][variantOf(t.i, t.j)], dx = (t.i - cx) * TILE, dz = (t.j - cz) * TILE;
+      lists[t.broken ? 1 : 0].push(v.boards.clone().translate(dx, 0, dz));
+      lists[2].push(v.logs.clone().translate(dx, 0, dz));
+    }
+    const all = [this.mats.planks, this.mats.planksWorn, this.mats.bark];
+    const used = [0, 1, 2].filter((k) => lists[k].length);
+    const geo = mergeGeometries(used.map((k) => mergeGeometries(lists[k])), true);
     geo.computeBoundingBox();
-    const mesh = new THREE.Mesh(geo, this.material);
+    const mesh = new THREE.Mesh(geo, used.map((k) => all[k]));
     mesh.receiveShadow = true;
     mesh.layers.enable(REFLECT_LAYER);
     const samples = [];

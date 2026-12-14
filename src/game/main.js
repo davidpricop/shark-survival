@@ -13,6 +13,7 @@ import { Sound } from './audio.js';
 import { Fx } from './fx.js';
 import { Stations, STATIONS } from './stations.js';
 import { loadGame, saveGame, clearGame, loadSettings, saveSettings } from './save.js';
+import { loadAssets } from './assets.js';
 
 const $ = (id) => document.getElementById(id);
 const args = new URLSearchParams(location.search);
@@ -65,6 +66,7 @@ function boot() {
   hook = new Hook(world, fx, sound);
   shark = new Shark(world, raft);
   vm = new ViewModel();
+  vm.setEnvironment(world.scene.environment);
   stats = new Survival();
   if (saved) {
     Object.assign(stats, saved.stats);
@@ -339,7 +341,7 @@ function collect(items, discard = true) {
   const got = {};
   for (const it of items) {
     for (const k in it.loot) got[k] = (got[k] ?? 0) + it.loot[k];
-    if (discard && it.body) { const o = it.body.object; o.removeFromParent(); o.geometry.dispose(); o.material.dispose(); }
+    if (discard && it.body) it.body.object.removeFromParent();   // shared meshes: nothing to dispose
   }
   stats.add(got);
   sound.pickup();
@@ -394,10 +396,17 @@ function markers() {
   hud.arrow(innerWidth / 2 + sx * (innerWidth / 2 - 46), innerHeight / 2 + sy * (innerHeight / 2 - 46), Math.atan2(sx, -sy));
 }
 
-// let the loading text paint before the heavy bake
-setTimeout(() => {
-  try { boot(); } catch (e) {
+// models and textures first (with progress on the button), then the heavy ocean bake
+setTimeout(async () => {
+  let failed = false;
+  try {
+    await loadAssets((f) => { if (!failed) $('play').textContent = `Cargando… ${Math.round(f * 100)} %`; });
+    $('play').textContent = 'Preparando el océano…';
+    await new Promise((r) => setTimeout(r, 30));   // let the text paint
+    boot();
+  } catch (e) {
+    failed = true;
     console.error(e);
-    $('play').textContent = `Error: ${e.message}`;
+    $('play').textContent = `Error: ${e?.message ?? 'no se pudieron cargar los recursos'}`;
   }
 }, 60);
